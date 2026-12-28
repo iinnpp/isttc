@@ -33,6 +33,9 @@ Development towards version 2.0.0.
 - Organized synthetic notebooks by data generation, analysis and visualization
   under `paper/synthetic/`. The abcTau comparison plot moved to
   `paper/abctau/visualization/`.
+- Organized mouse notebooks under `paper/mice/` and archived three exploratory
+  notebooks in `archive/mice/`. Renamed the two `-Copy1` inclusion plots to
+  distinguish trial count from recording duration.
 - Standardized the single-exponential model parameterization.
 - Updated documentation and publication references.
 - Reorganized automated tests.
