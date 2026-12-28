@@ -30,6 +30,9 @@ Development towards version 2.0.0.
 - Moved the research scripts out of the Python package into `paper/`,
   `research/monkey/` and `archive/abctau/`. The abcTau runner with a
   timeout is now `paper/abctau/analysis/run_abctau_with_timeout.py`.
+- Organized synthetic notebooks by data generation, analysis and visualization
+  under `paper/synthetic/`. The abcTau comparison plot moved to
+  `paper/abctau/visualization/`.
 - Standardized the single-exponential model parameterization.
 - Updated documentation and publication references.
 - Reorganized automated tests.

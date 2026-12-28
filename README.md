@@ -37,7 +37,8 @@ The iSTTC library and the notebooks in [examples/](examples/) work without
 research configuration. The [paper scripts](paper/), [monkey analysis](research/monkey/),
 [research notebooks](notebooks/) and [R scripts](r_scripts/) share a machine-specific
 YAML file. See [research setup](config/README.md) for directory conventions and
-how to run the analyses from this checkout.
+how to run the analyses from this checkout. The [synthetic data guide](paper/synthetic/README.md)
+links the notebooks to the datasets, tables and plots they produce.
 
 ### How to run
 
