@@ -1,8 +1,10 @@
+source("config/load_config.R")
+
 library(rio)
 library(dabestr)
 library(ggplot2)
 
-df <- import("E:\\work\\q_backup_06_03_2025\\projects\\isttc\\results\\allen_mice\\dataset\\cut_30min\\summary_taus_plot_5methods_100_resampling_df_long.csv")
+df <- import(results_file("allen_mice", "cut_30min/summary_taus_plot_5methods_100_resampling_df_long.csv"))
 df$method <- factor(df$method, levels = c("acf_full", "isttc_full", "sttc_avg", "sttc_concat", "pearsonr"))
 
 dabest_obj <- dabestr::load(

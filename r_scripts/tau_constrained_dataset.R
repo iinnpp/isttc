@@ -1,3 +1,5 @@
+source("config/load_config.R")
+
 Sys.setenv(LANG = "en")
 rm(list  =  ls())
 
@@ -10,7 +12,7 @@ library('emmeans')
 library('ggplot2')
 #library('lmerTest')
 
-df <- import("Q:\\Personal\\Irina\\projects\\isttc\\results\\monkey\\fixation_period_1000ms_no_empty\\acf_tau_full_df.csv")
+df <- import(results_file("monkey", "fixation_period_1000ms_no_empty/acf_tau_full_df.csv", override="constrained_statistics"))
 
 df$method <- as.factor(df$method)
 df$area <- as.factor(df$area)

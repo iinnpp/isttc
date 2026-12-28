@@ -4,13 +4,8 @@ import pickle
 from datetime import datetime
 from scipy import stats
 
-from isttc.scripts.cfg_global import project_folder_path
-
-# add the path to the abcTau package
-import sys
-#sys.path.append('./abcTau')
-sys.path.append('C:\\Users\\ipochino\\AppData\\Local\\anaconda3\\envs\\isttc\\Lib\\site-packages\\abcTau')
-import abcTau
+from config.abctau import abcTau
+from config.load_config import folder
 
 
 # ========== Parameters ==========
@@ -42,13 +37,13 @@ parallel = False # if parallel processing
 n_procs = 1 # number of processor for parallel processing (set to 1 if there is no parallel processing)
 
 # File paths
-dataset_folder = project_folder_path + 'synthetic_dataset\\'
-results_folder = project_folder_path + 'results\\synthetic\\results\\param_fr_alpha_tau\\'
+dataset_folder = folder('synthetic', 'data')
+results_folder = folder('synthetic', 'results', 'param_fr_alpha_tau')
 
-results_folder_abctau = 'D:\\abctau_temp_1_1000\\'
+results_folder_abctau = folder('abctau', 'archive')
 # path and filename to save the intermediate results after running each step
-inter_save_direc = results_folder_abctau + 'interim_results\\'
-datasave_path = results_folder_abctau + 'final_results\\'
+inter_save_direc = results_folder_abctau + 'interim_results/'
+datasave_path = results_folder_abctau + 'final_results/'
 
 # Execution flags
 

@@ -1,17 +1,13 @@
 # timeout_abctau_runner.py
 import os
-import sys
 import time
 import pickle
 import numpy as np
 import multiprocessing as mp
 from scipy import stats
 
-from isttc.scripts.cfg_global import project_folder_path
-
-# Add the path to the abcTau package (re-applied in child via spawn)
-sys.path.append(r"C:\Users\ipochino\AppData\Local\anaconda3\envs\isttc\Lib\site-packages\abcTau")
-import abcTau
+from config.abctau import abcTau
+from config.load_config import folder
 
 # ========== Parameters ==========
 # data parameters
@@ -39,10 +35,10 @@ minAccRate = 0.01
 # parallel = False; n_procs = 1 inside the worker
 
 # File paths
-dataset_folder = project_folder_path + "synthetic_dataset\\"
-results_folder_abctau = r"D:\all_abctau_dst_gamma_0_01_50_comp_time\\"
-inter_save_direc = results_folder_abctau + "interim_results\\"
-datasave_path = results_folder_abctau + "final_results\\"
+dataset_folder = folder('synthetic', 'data')
+results_folder_abctau = folder('abctau', 'timing')
+inter_save_direc = results_folder_abctau + "interim_results/"
+datasave_path = results_folder_abctau + "final_results/"
 
 # Model
 class MyModel(abcTau.Model):
@@ -226,6 +222,6 @@ if __name__ == "__main__":
 
         unit_time_dict = {'unit_id': k,
                         'elapsed_time': res['elapsed_time']}
-        with open(results_folder_abctau + f'comp_time\\elapsed_time_spike_train_{k}.pkl', "wb") as f:
+        with open(results_folder_abctau + f'comp_time/elapsed_time_spike_train_{k}.pkl', "wb") as f:
             pickle.dump(unit_time_dict, f)
 

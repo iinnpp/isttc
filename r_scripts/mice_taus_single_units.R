@@ -1,9 +1,11 @@
+source("config/load_config.R")
+
 library(rio)
 library(sjPlot)
 library(emmeans)
 library(lme4)
 
-df <- import("E:\\work\\q_backup_06_03_2025\\projects\\isttc\\results\\allen_mice\\dataset\\cut_30min\\summary_taus_plot_5methods_100_50_20_1_resampling_df_long.csv")
+df <- import(results_file("allen_mice", "cut_30min/summary_taus_plot_5methods_100_50_20_1_resampling_df_long.csv"))
 df$method <- factor(df$method, levels = c("isttc_full", "acf_full", "pearsonr", "sttc_avg", "sttc_concat"))
 df$n_sampling <- factor(df$n_sampling, levels = c("1","20", "50", "100"))
 df$method <- relevel(df$method, ref='isttc_full')

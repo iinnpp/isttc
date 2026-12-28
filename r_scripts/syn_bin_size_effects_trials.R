@@ -1,3 +1,5 @@
+source("config/load_config.R")
+
 library(sjPlot)
 library(broom.mixed)    # for tidy()
 library(dplyr)
@@ -10,7 +12,7 @@ library(patchwork)
 library(forcats)
 library(scales)
 
-df <- read.csv("E:\\work\\q_backup_06_03_2025\\projects\\isttc\\results\\synthetic\\results\\bin_size_runs\\trials\\summary_tau_trials_long_lags_df.csv", 
+df <- read.csv(results_file("synthetic", "bin_size_runs/trials/summary_tau_trials_long_lags_df.csv"),
                stringsAsFactors = TRUE)
 
 

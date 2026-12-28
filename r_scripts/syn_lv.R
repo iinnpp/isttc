@@ -1,3 +1,5 @@
+source("config/load_config.R")
+
 library(sjPlot)
 library(broom.mixed)    # for tidy()
 library(dplyr)
@@ -13,7 +15,7 @@ library(patchwork)
 library(forcats)
 library(scales)
 
-df <- read.csv("E:\\work\\q_backup_06_03_2025\\projects\\isttc\\results\\synthetic\\results\\param_fr_alpha_tau\\lv_df.csv")
+df <- read.csv(results_file("synthetic", "param_fr_alpha_tau/lv_df.csv"))
 
 model <- lm(lv ~ alpha + fr + tau_ms, data = df)
 summary(model)

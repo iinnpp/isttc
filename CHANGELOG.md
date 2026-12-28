@@ -20,6 +20,7 @@ Development towards version 2.0.0.
 - Amplitude-weighted effective timescale estimation.
 - Automated tests for autocorrelation computation, exponential fitting
   and agreement with the Elephant STTC implementation.
+- Shared YAML configuration for research paths in Python and R.
 
 ### Changed
 
@@ -43,6 +44,8 @@ Development towards version 2.0.0.
 
 ### Removed
 
+- The `isttc.scripts` package and its machine-specific `cfg_global.py`.
+  Research scripts and notebooks now use the local `config/config.yaml`.
 - Redundant single-exponential function (`func_single_exp_monkey`).
 - Obsolete abcTau tutorial notebooks.
 - Deprecated fitting functions and outdated tests.

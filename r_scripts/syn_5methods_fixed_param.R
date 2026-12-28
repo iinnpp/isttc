@@ -1,3 +1,5 @@
+source("config/load_config.R")
+
 library(sjPlot)
 library(broom.mixed)    # for tidy()
 library(dplyr)
@@ -14,7 +16,7 @@ library(forcats)
 library(scales)
 
 
-df <- read.csv("E:\\work\\q_backup_06_03_2025\\projects\\isttc\\results\\synthetic\\results\\fixed_params\\tau_5methods_100trial_impl.csv", 
+df <- read.csv(results_file("synthetic", "fixed_params/tau_5methods_100trial_impl.csv"),
                stringsAsFactors = TRUE)
 
 # relevel

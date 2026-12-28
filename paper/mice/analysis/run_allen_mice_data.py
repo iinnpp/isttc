@@ -9,7 +9,7 @@ from statsmodels.tsa.stattools import acf
 from isttc.acfunc import acf_sttc, acf_pearsonr_trial_avg, acf_sttc_trial_avg, acf_sttc_trial_concat
 from isttc.tau import fit_single_exp, func_single_exp
 from isttc.spike_utils import bin_spike_train_fixed_len
-from isttc.scripts.cfg_global import project_folder_path
+from config.load_config import folder
 
 
 def write_sua_csv(csv_file_name_, sua_list_original_, sua_list_new_, verbose_=False):
@@ -48,7 +48,7 @@ fs = 30000  # neuropixels
 min_to_keep = 30
 
 # File paths
-data_folder = project_folder_path + 'results\\mice\\'
+data_folder = folder('mice', 'results')
 
 # Execution flags
 trim_spikes = False
@@ -61,7 +61,7 @@ calculate_trials_sttc_concat = True
 
 if __name__ == "__main__":
     if trim_spikes:
-        csv_data_file = data_folder + 'dataset\\allen_func_conn_around30min_spont_with_quality_metrics.csv'
+        csv_data_file = data_folder + 'allen_func_conn_around30min_spont_with_quality_metrics.csv'
         with open(csv_data_file, newline='') as f:
             reader = csv.reader(f)
             sua_list = list(reader)
@@ -78,12 +78,12 @@ if __name__ == "__main__":
             sua_list_trimmed.append(spike_train_fs_int[spike_train_fs_int < min_to_keep * 60 * fs])
 
         # save
-        write_sua_csv(data_folder + 'dataset\\cut_' + str(min_to_keep) + 'min\\sua_list.csv',
+        write_sua_csv(data_folder + 'cut_' + str(min_to_keep) + 'min/sua_list.csv',
                       sua_list, sua_list_trimmed, verbose_=True)
 
     if bin_spikes:
         params_dict = {'50ms': {'bin_size': 50, 'bin_size_suffix': '50ms', 'calc': True}}
-        csv_data_file = data_folder + 'dataset\\cut_' + str(min_to_keep) + 'min\\sua_list_constrained.csv'
+        csv_data_file = data_folder + 'cut_' + str(min_to_keep) + 'min/sua_list_constrained.csv'
         with open(csv_data_file, newline='') as f:
             reader = csv.reader(f)
             sua_list = list(reader)
@@ -99,7 +99,7 @@ if __name__ == "__main__":
                                                                    verbose_=True)
                     sua_list_binned_l.append(binned_spike_train)
 
-                write_sua_csv(data_folder + 'dataset\\cut_' + str(min_to_keep) + 'min\\sua_list_constrained_binned_' + k + '.csv',
+                write_sua_csv(data_folder + 'cut_' + str(min_to_keep) + 'min/sua_list_constrained_binned_' + k + '.csv',
                               sua_list, sua_list_binned_l, verbose_=True)
 
     if calculate_acf:
@@ -119,7 +119,7 @@ if __name__ == "__main__":
                 print('Skipping...')
             else:
                 if v['metric'] == 'isttc':
-                    csv_data_file = data_folder + 'dataset\\cut_' + str(min_to_keep) + 'min\\sua_list.csv'
+                    csv_data_file = data_folder + 'cut_' + str(min_to_keep) + 'min/sua_list.csv'
                     print(f'Loading file {csv_data_file}')
                     with open(csv_data_file, newline='') as f:
                         reader = csv.reader(f)
@@ -140,11 +140,11 @@ if __name__ == "__main__":
                         # print(spike_train_acf)
                         isttc_full_l.append(spike_train_acf)
 
-                    write_sua_csv(data_folder + 'dataset\\cut_' + str(min_to_keep) + 'min\\isttc_full_' + k + '.csv',
+                    write_sua_csv(data_folder + 'cut_' + str(min_to_keep) + 'min/isttc_full_' + k + '.csv',
                                   sua_list, isttc_full_l, verbose_=True)
 
                 if v['metric'] == 'acf':
-                    csv_data_file = data_folder + 'dataset\\cut_' + str(min_to_keep) + 'min\\sua_list_binned_' + v['bin_size_suffix'] + '.csv'
+                    csv_data_file = data_folder + 'cut_' + str(min_to_keep) + 'min/sua_list_binned_' + v['bin_size_suffix'] + '.csv'
                     print(f'Loading file {csv_data_file}')
                     with open(csv_data_file, newline='') as f:
                         reader = csv.reader(f)
@@ -159,7 +159,7 @@ if __name__ == "__main__":
                         spike_train_binned_acf = acf(spike_train_binned_int, nlags=v['n_lags'])
                         acf_full_l.append(spike_train_binned_acf)
 
-                    write_sua_csv(data_folder + 'dataset\\cut_' + str(min_to_keep) + 'min\\acf_full_' + k + '.csv',
+                    write_sua_csv(data_folder + 'cut_' + str(min_to_keep) + 'min/acf_full_' + k + '.csv',
                                   sua_list_binned, acf_full_l, verbose_=True)
 
     if calculate_trials:
@@ -174,14 +174,14 @@ if __name__ == "__main__":
         n_trials = 100  # this is fixed based on experimental datasets
         m_iterations = 1
 
-        with open(data_folder + 'dataset\\cut_30min\\trial_' + str(n_trials) + '_dict.pkl', 'rb') as f:
+        with open(data_folder + 'cut_30min/trial_' + str(n_trials) + '_dict.pkl', 'rb') as f:
             trial_dict = pickle.load(f)
 
-        with open(data_folder + 'dataset\\cut_30min\\trial_binned_' + str(n_trials) + '_dict.pkl', 'rb') as f:
+        with open(data_folder + 'cut_30min/trial_binned_' + str(n_trials) + '_dict.pkl', 'rb') as f:
             trial_binned_dict = pickle.load(f)
 
 
-        # output_log = data_folder + '\\dataset\\cut_30min\\trials_tau_log.txt'
+        # output_log = data_folder + 'cut_30min/trials_tau_log.txt'
         # old_stdout = sys.stdout
         # sys.stdout = open(output_log, 'w')
 
@@ -222,7 +222,7 @@ if __name__ == "__main__":
                                               'acf': pearson_avg_acf_l,
                                               'acf_matrix': pearson_avg_acf_matrix_l}
 
-            with open(data_folder + '\\dataset\\cut_30min\\binned\\pearsonr_trial_avg_50ms_20lags_' + str(n_trials) + 'trials_dict.pkl', "wb") as f:
+            with open(data_folder + 'cut_30min/binned/pearsonr_trial_avg_50ms_20lags_' + str(n_trials) + 'trials_dict.pkl', "wb") as f:
                 pickle.dump(pearsonr_trial_avg_dict, f)
 
         if calculate_trials_sttc_avg:
@@ -261,7 +261,7 @@ if __name__ == "__main__":
                                           'acf': sttc_avg_acf_l,
                                           'acf_matrix': sttc_avg_acf_matrix_l}
 
-            with open(data_folder + '\\dataset\\cut_30min\\non_binned\\sttc_trial_avg_50ms_20lags_dict_test.pkl', "wb") as f:
+            with open(data_folder + 'cut_30min/non_binned/sttc_trial_avg_50ms_20lags_dict_test.pkl', "wb") as f:
                 pickle.dump(sttc_trial_avg_dict, f)
 
         if calculate_trials_sttc_concat:
@@ -299,7 +299,7 @@ if __name__ == "__main__":
                 sttc_trial_concat_dict[k] = {'taus': sttc_concat_l,
                                              'acf': sttc_concat_acf_l}
 
-            with open(data_folder + '\\dataset\\cut_30min\\non_binned\\sttc_trial_concat_50ms_20lags_' + str(n_trials) + 'trials_dict.pkl', "wb") as f:
+            with open(data_folder + 'cut_30min/non_binned/sttc_trial_concat_50ms_20lags_' + str(n_trials) + 'trials_dict.pkl', "wb") as f:
                 pickle.dump(sttc_trial_concat_dict, f)
 
         # sys.stdout = old_stdout

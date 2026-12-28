@@ -1,0 +1,37 @@
+# Copy to config.yaml and set only the directories used by your analyses.
+# Use absolute paths. Forward slashes work on Windows as well as Unix.
+synthetic:
+  data: D:/data/synthetic_dataset
+  generated: D:/data/synthetic_dataset
+  results: E:/results/synthetic/results
+  figures: E:/figures/synthetic
+  trial_timing: E:/results/synthetic/results/param_fr_alpha_tau_comp_time/trials
+
+# Resampling used a separate dataset.
+synthetic_data:
+  data: D:/data/synthetic_data/dataset
+  results: E:/results/synthetic_data/dataset
+  figures: E:/figures/synthetic_data
+
+mice:
+  data: D:/data/ecephys_cache_dir
+  results: E:/results/mice/dataset
+  figures: E:/figures/mice
+
+# Allen data preparation and resampling have their own results tree.
+allen_mice:
+  results: E:/results/allen_mice/dataset
+  figures: E:/figures/allen_mice
+
+monkey:
+  data: D:/data/monkey
+  results: E:/results/monkey
+  figures: E:/figures/monkey
+
+# abcTau reads synthetic.data. Keep fitting runs and experiments separate.
+abctau:
+  results: E:/results/abctau
+  figures: E:/figures/abctau
+  timing: E:/results/abctau/timing
+  tests: E:/results/abctau/tests
+  archive: E:/results/abctau/archive

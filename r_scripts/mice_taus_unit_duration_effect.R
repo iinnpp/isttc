@@ -1,3 +1,5 @@
+source("config/load_config.R")
+
 library(sjPlot)
 library(broom.mixed)    # for tidy()
 library(dplyr)
@@ -12,7 +14,7 @@ library(forcats)
 library(scales)
 
 
-df <- read.csv("E:\\work\\q_backup_06_03_2025\\projects\\isttc\\results\\mice\\dataset\\tau_unit_long_2_methods_var_lenght_df.csv", 
+df <- read.csv(results_file("mice", "tau_unit_long_2_methods_var_lenght_df.csv"),
                stringsAsFactors = TRUE)
 df <- df %>% filter(length < 30)
 

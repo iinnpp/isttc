@@ -7,7 +7,7 @@ import csv
 import numpy as np
 import pandas as pd
 import os
-from isttc.scripts.cfg_global import project_folder_path
+from config.load_config import folder
 from isttc.spike_utils import bin_spike_train_fixed_len
 
 
@@ -131,8 +131,8 @@ def write_csv(output_filename, unit_id_l, trial_id_l, condition_id_l, spike_coun
 
 
 if __name__ == "__main__":
-    data_folder = project_folder_path + 'monkey_dataset\\Irina_data\\'
-    results_folder = project_folder_path + 'results\\monkey\\'
+    data_folder = folder('monkey', 'data')
+    results_folder = folder('monkey', 'results')
 
     load_data = False
 

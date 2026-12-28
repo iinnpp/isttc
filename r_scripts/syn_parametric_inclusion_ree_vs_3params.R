@@ -1,3 +1,5 @@
+source("config/load_config.R")
+
 library(sjPlot)
 library(broom.mixed)    # for tidy()
 library(dplyr)
@@ -14,7 +16,7 @@ library(forcats)
 library(scales)
 
 
-df <- read.csv("E:\\work\\q_backup_06_03_2025\\projects\\isttc\\results\\synthetic\\results\\param_fr_alpha_tau\\tau_4methods_long_all_not_nan_r2_not_neg_df.csv", 
+df <- read.csv(results_file("synthetic", "param_fr_alpha_tau/tau_4methods_long_all_not_nan_r2_not_neg_df.csv"),
                stringsAsFactors = TRUE)
 
 

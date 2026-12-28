@@ -7,7 +7,7 @@ from statsmodels.tsa.stattools import acf
 
 from isttc.acfunc import acf_pearsonr_trial_avg, acf_sttc_trial_avg, acf_sttc_trial_concat, acf_sttc
 from isttc.tau import fit_single_exp, func_single_exp
-from isttc.scripts.cfg_global import project_folder_path
+from config.load_config import folder
 from isttc.spike_utils import bin_spike_train_fixed_len
 
 # ========== Parameters ==========
@@ -20,10 +20,10 @@ sttc_dt_avg = int(50 * (fs / 1000) - 1) # dt for iSTTC in trial-averaged style (
 m_iterations = 1 # number of trials sampling iterations
 
 # File paths
-dataset_folder = project_folder_path + 'synthetic_dataset\\'
-results_folder = r"D:\param_fr_alpha_tau_comp_time\\trials\\"
+dataset_folder = folder('synthetic', 'data')
+results_folder = folder('synthetic', 'trial_timing')
 
-# project_folder_path + 'results\\synthetic\\results\\param_fr_alpha_tau_comp_time\\full_signal\\'
+# results_folder = folder('synthetic', 'results', 'param_fr_alpha_tau_comp_time/full_signal')
 
 # Execution flags
 calculate_acf_full = False

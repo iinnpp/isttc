@@ -1,3 +1,5 @@
+source("config/load_config.R")
+
 library(sjPlot)
 # library(broom.mixed)    # for tidy()
 library(dplyr)
@@ -15,7 +17,7 @@ library(effects)
 # library(scales)
 
 
-df <- read.csv("E:\\work\\q_backup_06_03_2025\\projects\\isttc\\results\\monkey\\fixation_period_1000ms_no_empty\\acf_tau_full_df.csv", 
+df <- read.csv(results_file("monkey", "fixation_period_1000ms_no_empty/acf_tau_full_df.csv"),
                stringsAsFactors = TRUE)
 
 # Drop rows with NaN 

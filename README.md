@@ -31,6 +31,14 @@ cd isttc
 pip install -e .
 ```
 
+### Research configuration
+
+The iSTTC library and the notebooks in [examples/](examples/) work without
+research configuration. The [paper scripts](paper/), [monkey analysis](research/monkey/),
+[research notebooks](notebooks/) and [R scripts](r_scripts/) share a machine-specific
+YAML file. See [research setup](config/README.md) for directory conventions and
+how to run the analyses from this checkout.
+
 ### How to run
 
 Examples of how to use the iSTTC are in the Examples folder:

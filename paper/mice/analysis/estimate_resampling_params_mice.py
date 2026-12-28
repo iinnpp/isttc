@@ -6,7 +6,7 @@ import pandas as pd
 from isttc.acfunc import acf_pearsonr_trial_avg, acf_sttc_trial_avg, acf_sttc_trial_concat
 from isttc.tau import fit_single_exp, func_single_exp
 from isttc.spike_utils import get_trials, bin_trials
-from isttc.scripts.cfg_global import project_folder_path
+from config.load_config import folder
 
 
 def sample_signals(units_df, min_per_area, n_total):
@@ -38,7 +38,7 @@ def load_sampled_signals(file_path_):
 
 
 if __name__ == "__main__":
-    dataset_folder = project_folder_path + 'results\\allen_mice\\dataset\\cut_30min\\'
+    dataset_folder = folder('allen_mice', 'results', 'cut_30min')
 
     # load data
     csv_data_file = dataset_folder + 'sua_list_constrained.csv'
@@ -66,13 +66,13 @@ if __name__ == "__main__":
     for n_total_signals, min_signal_per_area in zip(n_total_signal_l, min_signal_per_area_l):
         print(f'Running for n_total_signals = {n_total_signals}, min_signal_per_area = {min_signal_per_area}')
         # units_to_sample = sample_signals(units_info_df, min_signal_per_area, n_total_signals)
-        units_to_sample = load_sampled_signals(dataset_folder + f'resampling//signal_tau_dict_100_signals_pearsonr.pkl')
+        units_to_sample = load_sampled_signals(dataset_folder + f'resampling/signal_tau_dict_100_signals_pearsonr.pkl')
         #print(units_to_sample)
         random_signals = [item for item in sua_list if item[2] in units_to_sample]
         print(len(random_signals))
         #random_signals = random.sample(sua_list, n_signal)
 
-        # output_log = dataset_folder + f'resampling//resampling_params_estimate_{n_total_signals}_signals.txt'
+        # output_log = dataset_folder + f'resampling/resampling_params_estimate_{n_total_signals}_signals.txt'
         # old_stdout = sys.stdout
         # sys.stdout = open(output_log, 'w')
 
@@ -145,13 +145,13 @@ if __name__ == "__main__":
             sttc_avg_taus_dict[signal[2]] = sttc_avg_iteration_taus_dict
             sttc_concat_taus_dict[signal[2]] = sttc_concat_iteration_taus_dict
 
-        with open(dataset_folder + f'resampling//signal_tau_dict_{n_total_signals}_signals_pearsonr_avg.pkl', "wb") as f:
+        with open(dataset_folder + f'resampling/signal_tau_dict_{n_total_signals}_signals_pearsonr_avg.pkl', "wb") as f:
             pickle.dump(pearsonr_avg_taus_dict, f)
 
-        with open(dataset_folder + f'resampling//signal_tau_dict_{n_total_signals}_signals_sttc_avg.pkl', "wb") as f:
+        with open(dataset_folder + f'resampling/signal_tau_dict_{n_total_signals}_signals_sttc_avg.pkl', "wb") as f:
             pickle.dump(sttc_avg_taus_dict, f)
 
-        with open(dataset_folder + f'resampling//signal_tau_dict_{n_total_signals}_signals_sttc_concat.pkl', "wb") as f:
+        with open(dataset_folder + f'resampling/signal_tau_dict_{n_total_signals}_signals_sttc_concat.pkl', "wb") as f:
             pickle.dump(sttc_concat_taus_dict, f)
 
         # sys.stdout = old_stdout
