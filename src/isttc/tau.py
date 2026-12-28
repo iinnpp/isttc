@@ -1,6 +1,6 @@
 # Re-export the tau-fitting API from internal module(s)
 
-from .scripts.calculate_tau import (
+from ._core.fitting import (
     fit_multi_exponential,
     fit_single_exp,
     fit_single_exp_2d,

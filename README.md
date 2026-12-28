@@ -55,7 +55,7 @@ acf_sttc(signal_, n_lags_, lag_shift_, sttc_dt_, signal_length_, verbose_=False)
 ```
 [go to implementation][acf_sttc]
 
-[acf_sttc]:https://github.com/iinnpp/isttc/blob/master/scripts/calculate_acf.py#L345
+[acf_sttc]:src/isttc/_core/autocorrelation.py#L345
 
 #### `acf_sttc_fast()`
 
@@ -80,7 +80,7 @@ python benchmarks/benchmark_acf_sttc_fast.py --num-settings 1000 --repeats 1
 
 [go to implementation][acf_sttc_fast]
 
-[acf_sttc_fast]:https://github.com/iinnpp/isttc/blob/master/src/isttc/scripts/calculate_acf.py
+[acf_sttc_fast]:src/isttc/_core/autocorrelation.py#L444
 
 #### `acf_sttc_trial_concat()`
 
@@ -92,4 +92,4 @@ acf_sttc_trial_concat(spike_train_l_, n_lags_, lag_shift_, sttc_dt_, trial_len_,
 
 [go to implementation][acf_sttc_trial_concat]
 
-[acf_sttc_trial_concat]:https://github.com/iinnpp/isttc/blob/master/scripts/calculate_acf.py#L398
+[acf_sttc_trial_concat]:src/isttc/_core/autocorrelation.py#L482

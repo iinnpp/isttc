@@ -1,7 +1,8 @@
 import numpy as np
 import pytest
 
-from isttc.scripts.calculate_acf import acf_sttc, sttc
+from isttc._core.autocorrelation import sttc
+from isttc.acfunc import acf_sttc
 from isttc.spike_utils import simulate_hawkes_thinning
 
 neo = pytest.importorskip("neo")

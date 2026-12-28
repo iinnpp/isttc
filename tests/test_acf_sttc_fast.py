@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from isttc.acfunc import acf_sttc, acf_sttc_fast
-from isttc.scripts.calculate_acf import (
+from isttc._core.autocorrelation import (
     sttc_calculate_p,
     sttc_calculate_p_fast,
     sttc_calculate_t,

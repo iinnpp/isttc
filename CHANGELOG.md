@@ -23,6 +23,9 @@ Development towards version 2.0.0.
 
 ### Changed
 
+- Moved numerical implementations from `isttc.scripts` to `isttc._core`.
+  The public imports in `isttc.acfunc`, `isttc.tau` and `isttc.spike_utils`
+  remain unchanged.
 - Standardized the single-exponential model parameterization.
 - Updated documentation and publication references.
 - Reorganized automated tests.

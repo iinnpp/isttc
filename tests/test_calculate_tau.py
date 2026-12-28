@@ -1,8 +1,9 @@
 import numpy as np
 
+from isttc._core import fitting
 from isttc.acfunc import acf_sttc_fast
-from isttc.scripts import calculate_tau
 from isttc.spike_utils import simulate_hawkes_thinning
+from isttc.tau import fit_multi_exponential, fit_single_exp, func_multi_exp
 
 
 def test_fit_single_exp_ci_uses_only_fitted_observations(monkeypatch):
@@ -23,21 +24,21 @@ def test_fit_single_exp_ci_uses_only_fitted_observations(monkeypatch):
         )
         return 1.0, 3.0
 
-    monkeypatch.setattr(calculate_tau, "curve_fit", fake_curve_fit)
-    monkeypatch.setattr(calculate_tau, "_student_t_tau_ci", fake_student_t_tau_ci)
+    monkeypatch.setattr(fitting, "curve_fit", fake_curve_fit)
+    monkeypatch.setattr(fitting, "_student_t_tau_ci", fake_student_t_tau_ci)
 
-    fit = calculate_tau.fit_single_exp(ydata, start_idx_=1)
+    fit = fit_single_exp(ydata, start_idx_=1)
 
     assert captured["n_observations"] == 10
     assert captured["n_params"] == 3
-    assert captured["tau"] == popt[calculate_tau.TAU_PARAM_INDEX]
+    assert captured["tau"] == popt[fitting.TAU_PARAM_INDEX]
     np.testing.assert_array_equal(captured["covariance"], pcov)
     assert fit[3] == (1.0, 3.0)
 
 
 def test_func_multi_exp_sums_all_components():
     x = np.array([0.0, 10.0, 20.0])
-    actual = calculate_tau.func_multi_exp(x, 0.7, 10.0, 0.3, 100.0, 0.05)
+    actual = func_multi_exp(x, 0.7, 10.0, 0.3, 100.0, 0.05)
     expected = 0.7 * np.exp(-x / 10.0) + 0.3 * np.exp(-x / 100.0) + 0.05
 
     np.testing.assert_allclose(actual, expected)
@@ -47,8 +48,8 @@ def test_one_component_multi_exp_is_nested_with_single_exp():
     lag_steps = np.arange(101, dtype=float)
     acf = 0.4 * (np.exp(-lag_steps / 12.0) + 0.075)
 
-    single_fit = calculate_tau.fit_single_exp(acf, start_idx_=1)
-    multi_fit = calculate_tau.fit_multi_exponential(
+    single_fit = fit_single_exp(acf, start_idx_=1)
+    multi_fit = fit_multi_exponential(
         acf,
         lag_times_=lag_steps,
         start_idx_=1,
@@ -76,7 +77,7 @@ def test_fit_multi_exponential_selects_two_components_and_returns_all_taus():
         + rng.normal(0.0, 0.001, lag_times.size)
     )
 
-    fit = calculate_tau.fit_multi_exponential(
+    fit = fit_multi_exponential(
         acf,
         lag_times_=lag_times,
         max_components_=3,
@@ -95,7 +96,7 @@ def test_multi_exp_baseline_prevents_upper_bound_timescale_artifact():
     lag_times = np.arange(0.0, 1001.0, 10.0)
     acf = 0.3 * np.exp(-lag_times / 100.0) + 0.03
     fits = [
-        calculate_tau.fit_multi_exponential(
+        fit_multi_exponential(
             acf,
             lag_times_=lag_times,
             max_components_=2,
@@ -116,7 +117,7 @@ def test_fit_multi_exponential_does_not_reject_low_r_squared():
         -0.2, 0.3, -0.3, 0.2, -0.4, 0.1, -0.5, 0.0, -0.6, -0.1,
     ])
 
-    fit = calculate_tau.fit_multi_exponential(
+    fit = fit_multi_exponential(
         acf,
         lag_times_=lag_times,
         max_components_=1,
@@ -135,7 +136,7 @@ def test_fit_multi_exponential_rejects_component_below_one_percent():
         + 0.02
     )
 
-    fit = calculate_tau.fit_multi_exponential(
+    fit = fit_multi_exponential(
         acf,
         lag_times_=lag_times,
         max_components_=2,
@@ -171,11 +172,11 @@ def _recover_hawkes_timescale(target_tau_ms, seed):
         signal_length_=duration_ms,
     )
 
-    single_fit = calculate_tau.fit_single_exp(acf, start_idx_=1)
+    single_fit = fit_single_exp(acf, start_idx_=1)
     single_tau_ms = single_fit[2] * lag_shift_ms
 
     lag_times_ms = np.arange(n_lags + 1) * lag_shift_ms
-    multi_fit = calculate_tau.fit_multi_exponential(
+    multi_fit = fit_multi_exponential(
         acf,
         lag_times_=lag_times_ms,
         start_idx_=1,

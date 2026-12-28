@@ -1,4 +1,4 @@
-from .scripts.spike_train_utils import (
+from ._core.spike_train import (
     bin_spike_train_fixed_len,
     simulate_hawkes_thinning,
     get_lv,
