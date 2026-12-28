@@ -7,8 +7,8 @@ import csv
 import numpy as np
 import pandas as pd
 import os
-from src.isttc.scripts.cfg_global import project_folder_path
-from src.isttc.scripts.spike_train_utils import bin_spike_train_fixed_len
+from isttc.scripts.cfg_global import project_folder_path
+from isttc.spike_utils import bin_spike_train_fixed_len
 
 
 def prep_data_for_csv(units_l, n_units):

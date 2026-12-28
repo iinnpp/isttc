@@ -6,10 +6,10 @@ import os
 from datetime import datetime
 from statsmodels.tsa.stattools import acf
 
-from src.isttc.scripts.calculate_acf import acf_sttc, acf_pearsonr_trial_avg, acf_sttc_trial_avg, acf_sttc_trial_concat
-from src.isttc.scripts.calculate_tau import fit_single_exp, func_single_exp
-from src.isttc.scripts.spike_train_utils import bin_spike_train_fixed_len
-from src.isttc.scripts.cfg_global import project_folder_path
+from isttc.acfunc import acf_sttc, acf_pearsonr_trial_avg, acf_sttc_trial_avg, acf_sttc_trial_concat
+from isttc.tau import fit_single_exp, func_single_exp
+from isttc.spike_utils import bin_spike_train_fixed_len
+from isttc.scripts.cfg_global import project_folder_path
 
 
 def write_sua_csv(csv_file_name_, sua_list_original_, sua_list_new_, verbose_=False):
