@@ -26,6 +26,9 @@ Development towards version 2.0.0.
 - Moved numerical implementations from `isttc.scripts` to `isttc._core`.
   The public imports in `isttc.acfunc`, `isttc.tau` and `isttc.spike_utils`
   remain unchanged.
+- Moved the research scripts out of the Python package into `paper/`,
+  `research/monkey/` and `archive/abctau/`. The abcTau runner with a
+  timeout is now `paper/abctau/analysis/run_abctau_with_timeout.py`.
 - Standardized the single-exponential model parameterization.
 - Updated documentation and publication references.
 - Reorganized automated tests.
