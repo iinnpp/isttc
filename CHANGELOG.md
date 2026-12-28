@@ -1,0 +1,65 @@
+# Changelog
+
+All notable changes to iSTTC will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project follows [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+Development towards version 2.0.0.
+
+### Added
+
+- Fast iSTTC autocorrelation implementation (`acf_sttc_fast`) using
+  vectorized spike-window matching with NumPy.
+- Performance benchmarks comparing the reference and fast implementations.
+- Multi-exponential fitting with Bayesian Information Criterion (BIC)
+  model selection.
+- Support for an additive baseline in multi-exponential models.
+- Amplitude-weighted effective timescale estimation.
+- Automated tests for autocorrelation computation, exponential fitting
+  and agreement with the Elephant STTC implementation.
+
+### Changed
+
+- Standardized the single-exponential model parameterization.
+- Updated documentation and publication references.
+- Reorganized automated tests.
+
+### Fixed
+
+- Corrected the degrees of freedom used for confidence interval
+  estimation by excluding omitted autocorrelation lags from the
+  observation count.
+- Added a baseline to multi-exponential fitting to reduce artifacts
+  associated with slow components reaching the upper timescale bound.
+
+### Removed
+
+- Redundant single-exponential function (`func_single_exp_monkey`).
+- Obsolete abcTau tutorial notebooks.
+- Deprecated fitting functions and outdated tests.
+
+### Scientific impact
+
+- The default single-exponential model now uses
+  `a * (exp(-x / tau) + c)` instead of `a * exp(-x / tau) + c`.
+  This changes the interpretation of the offset parameter.
+- Confidence intervals may differ from earlier versions due to
+  the correction of degrees of freedom.
+
+## [1.0.0] - iSTTC paper release
+
+Original release accompanying the publication:
+
+Pochinok, I., Hanganu-Opatz, I. L., & Chini, M. (2026).
+iSTTC: A robust method for accurate estimation of intrinsic neural
+timescales from single-unit recordings.
+PLoS Computational Biology, 22(3), e1013385.
+
+https://doi.org/10.1371/journal.pcbi.1013385
+
+This release is preserved for reproducibility of the published analyses.
+
+[1.0.0]: https://github.com/iinnpp/isttc/releases/tag/v1.0.0
