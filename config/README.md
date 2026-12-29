@@ -38,7 +38,7 @@ In Bash, use `PYTHONPATH="$PWD${PYTHONPATH:+:$PYTHONPATH}" jupyter lab`.
 For an IDE, add the repository root to the kernel's Python path.
 
 Run R from the repository root as well. For example, use
-`Rscript r_scripts/syn_lv.R` or open the repository as the working directory
+`Rscript paper/synthetic/statistics/syn_lv.R` or open the repository as the working directory
 in RStudio. These short checks print a path without reading the data.
 
 ```python

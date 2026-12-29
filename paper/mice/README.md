@@ -36,9 +36,25 @@ The last two inclusion notebooks previously had the `-Copy1` suffix. Each reads 
 corresponding single-unit table with missing values retained. The duration
 files keep the original spelling `var_lenght` used by both Python and R.
 
+## Statistical models
+
+Run the R scripts from the repository root. The input paths below are relative
+to `mice.results` or the optional `mice.statistics` directory.
+
+| Analysis | CSV input |
+| --- | --- |
+| [Four-method comparison](statistics/mice_taus_units_4methods.R) | `cut_30min/tau_long_4_methods_df.csv` |
+| [Trial methods by firing rate and Lv](statistics/mice_trial_methods_fr_lv.R) | `cut_30min/tau_long_2trial_methods_df.csv` |
+| [Trial count](statistics/mice_taus_unit_n_trials_effect.R) | `tau_unit_long_2_methods_var_trials_df.csv` |
+| [Recording duration](statistics/mice_taus_unit_duration_effect.R) | `tau_unit_long_2_methods_var_lenght_df.csv` |
+
 ## Archived for review
 
 The exploratory notebooks vary [trial count](../../archive/mice/calculate_and_plot_tau_per_area_n_trials.ipynb)
 and [recording duration](../../archive/mice/calculate_and_plot_tau_per_area_signal_len.ipynb)
 at the **area** level. The [debugging notebook](../../archive/mice/test_bugs.ipynb)
 inspects trial autocorrelations for one unit.
+
+The earlier [five-method model](../../archive/mice/mice_taus_single_units.R)
+and [effect-size analysis](../../archive/mice/mice_taus_single_units_dabestr_tests.R)
+use separate resampling tables from `allen_mice`.

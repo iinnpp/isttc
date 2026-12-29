@@ -40,6 +40,9 @@ Development towards version 2.0.0.
   and kept five earlier experiments and diagnostics in `archive/abctau/`.
 - Collected the separate monkey study in `research/monkey/`, including its
   analyses, draft notebooks, figures and R scripts.
+- Grouped R analyses in `paper/synthetic/statistics/` and `paper/mice/statistics/`.
+  Moved earlier models and the fixed-parameter methods notebook into the
+  corresponding dataset folders under `archive/` for review.
 - Standardized the single-exponential model parameterization.
 - Updated documentation and publication references.
 - Reorganized automated tests.

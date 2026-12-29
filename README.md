@@ -35,8 +35,8 @@ pip install -e .
 
 The iSTTC library and the notebooks in [examples/](examples/) work without
 research configuration. See [research setup](config/README.md) to configure the
-shared YAML file for the analyses, [methods notebook](notebooks/methods_example.ipynb)
-and [R scripts](r_scripts/).
+shared YAML file for the Python notebooks and R scripts. Each dataset guide
+links to the relevant analyses and statistical models.
 
 The iSTTC paper guides cover [synthetic data](paper/synthetic/README.md),
 [mouse recordings](paper/mice/README.md) and the [abcTau comparison](paper/abctau/README.md).
