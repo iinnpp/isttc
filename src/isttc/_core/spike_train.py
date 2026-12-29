@@ -1,22 +1,32 @@
-import numpy as np
 from random import randrange
+from typing import Optional, Sequence
+
+import numpy as np
+from numpy.typing import ArrayLike
 
 
-def simulate_hawkes_thinning(fr_hz_, tau_ms_, alpha_, duration_ms_, seed_=None):
+def simulate_hawkes_thinning(
+    *,
+    firing_rate_hz: float,
+    tau_ms: float,
+    alpha: float,
+    duration_ms: float,
+    seed: Optional[int] = None,
+) -> np.ndarray:
     """
     Simulate 1D Hawkes point process with exponential kernel using Ogata's thinning.
 
-    :param fr_hz_: stationary firing rate stationary rate, hz
-    :param tau_ms_: target time constant, ms
-    :param alpha_: kernel integral (<1 for stability), means excitation strength
-    :param duration_ms_: total sim time, ms
-    :param seed_: seed for random generator
-    :return 1d array of spike times
+    :param firing_rate_hz: stationary firing rate in Hz
+    :param tau_ms: target time constant, ms
+    :param alpha: kernel integral (<1 for stability), means excitation strength
+    :param duration_ms: total sim time, ms
+    :param seed: seed for random generator
+    :return: 1D array of spike times in milliseconds.
     """
-    rng = np.random.default_rng(seed_)
-    tau_kernel_ms = tau_ms_ * (1 - alpha_) # internal tau for generation
+    rng = np.random.default_rng(seed)
+    tau_kernel_ms = tau_ms * (1 - alpha) # internal tau for generation
     tau = tau_kernel_ms / 1000.0
-    mu = fr_hz_ * (1 - alpha_)  # baseline intensity (hz)
+    mu = firing_rate_hz * (1 - alpha)  # baseline intensity (hz)
 
     t = 0.0
     events = []
@@ -24,7 +34,7 @@ def simulate_hawkes_thinning(fr_hz_, tau_ms_, alpha_, duration_ms_, seed_=None):
     K = 0.0
 
     # convert to sec for intensity calc
-    T_sec = duration_ms_ / 1000.0
+    T_sec = duration_ms / 1000.0
 
     while True:
         lambda_upper = mu + K  # global upper‐bound on intensity
@@ -43,105 +53,97 @@ def simulate_hawkes_thinning(fr_hz_, tau_ms_, alpha_, duration_ms_, seed_=None):
             # accept
             events.append(t * 1000.0)  # store in ms
             # add kernel jump alpha/tau at event
-            K += alpha_ / tau
+            K += alpha / tau
 
     return np.array(events)
 
 
-def bin_spike_train(spike_train_int_l_, bin_length_ms_, fs_, verbose_=False):
+def _bin_edges(duration: float, bin_width: float) -> np.ndarray:
+    """Build complete bins in the same time units as the spike timestamps."""
+    if not np.isfinite(bin_width) or bin_width <= 0:
+        raise ValueError("bin_width must be positive and finite")
+    if not np.isfinite(duration) or duration < 0:
+        raise ValueError("duration must be non-negative and finite")
+
+    # Keep a complete final bin when division rounds down, e.g. 0.3 / 0.1.
+    n_bins = int(np.nextafter(duration / bin_width, np.inf))
+    edges = np.arange(n_bins + 1, dtype=float) * bin_width
+    if n_bins and not float(bin_width).is_integer():
+        # A timestamp of 0.3 s can land one float below 3 * 0.1 s.
+        # Allow that one-step difference towards the included side of each bin.
+        edges[1:-1] = np.nextafter(edges[1:-1], 0.0)
+        edges[-1] = min(duration, np.nextafter(edges[-1], np.inf))
+    return edges
+
+
+def bin_spike_train(
+    spike_times: ArrayLike,
+    *,
+    bin_width: float,
+    duration: float,
+    verbose: bool = False,
+) -> np.ndarray:
+    """Count spikes in complete bins starting at zero.
+
+    Use the same time unit for spike_times, bin_width and duration. For sample
+    indices, give both bin_width and duration in samples. The final complete
+    bin includes its right edge, as in numpy.histogram. Any partial bin is dropped.
     """
-    Bin spike train.
+    edges = _bin_edges(duration, bin_width)
+    counts, _ = np.histogram(spike_times, bins=edges)
+    if verbose:
+        print(f"Bin width {bin_width}, {len(counts)} bins, {counts.sum()} spikes")
+    return counts
 
-    :param spike_train_int_l_: list, list of spike times (int), sampling frequency fs_
-    :param bin_length_ms_: int, bin length in ms
-    :param fs_: int, sampling frequency in Hz
-    :param verbose_: bool, default False, diagnostic printout if True, silent otherwise
-    :return: 1d array, binned spike train, each bin contains spike count
+
+def get_trials(
+    spike_times: np.ndarray,
+    *,
+    duration: int,
+    n_trials: int,
+    trial_duration: int,
+    verbose: bool = False,
+) -> list[np.ndarray]:
+    """Sample trial windows and return spikes relative to each window start.
+
+    Recording and trial durations are integer counts in the time units of
+    spike_times. Windows can overlap and exclude their right endpoint.
     """
-    bin_length_fs = int(fs_ / 1000 * bin_length_ms_)
-    n_bin_edges = int(np.ceil(spike_train_int_l_[-1] / bin_length_fs))  # using ceil to include the last spike
-    bins_ = np.linspace(0, bin_length_fs * n_bin_edges, n_bin_edges).astype(int)
-    binned_spike_train, _ = np.histogram(spike_train_int_l_, bins_)
+    starts = [randrange(0, duration - trial_duration + 1) for _ in range(n_trials)]
+    if verbose:
+        print(f"Trial duration {trial_duration}, {n_trials} trial starts {starts}")
 
-    if verbose_:
-        print('Binning spike train: bin_length_ms {}, bin_length_fs {}'.format(bin_length_ms_, bin_length_fs))
-        print('n bins {}, spike bin count: number of spikes in bin - number of bins {}'.format(binned_spike_train.shape,
-                                                                                               np.unique(
-                                                                                                   binned_spike_train,
-                                                                                                   return_counts=True)))
-    return binned_spike_train
+    trials = []
+    for start in starts:
+        mask = (spike_times >= start) & (spike_times < start + trial_duration)
+        trials.append(spike_times[mask] - start)
+    return trials
 
 
-def bin_spike_train_fixed_len(spike_train_int_l_, bin_length_ms_, fs_, signal_len_, verbose_=False):
+def bin_trials(
+    trials: Sequence[ArrayLike],
+    *,
+    bin_width: float,
+    trial_duration: float,
+) -> np.ndarray:
+    """Count spikes in complete bins, with one row per trial.
+
+    Use the same time unit for trial-relative timestamps, trial_duration
+    and bin_width. Bin boundaries follow bin_spike_train.
     """
-    Bin spike train.
-
-    :param spike_train_int_l_: list, list of spike times (int), sampling frequency fs_
-    :param bin_length_ms_: int, bin length in ms
-    :param fs_: int, sampling frequency in Hz
-    :param verbose_: bool, default False, diagnostic printout if True, silent otherwise
-    :return: 1d array, binned spike train, each bin contains spike count
-    """
-    bin_length_fs = int(fs_ / 1000 * bin_length_ms_)
-    n_bin_edges = int(signal_len_ / bin_length_fs)
-    bins = np.linspace(0, bin_length_fs * n_bin_edges, n_bin_edges + 1).astype(int)
-    binned_spike_train, _ = np.histogram(spike_train_int_l_, bins)
-
-    if verbose_:
-        print('Binning spike train: bin_length_ms {}, bin_length_fs {}'.format(bin_length_ms_, bin_length_fs))
-        print('n bins {}, spike bin count: number of spikes in bin - number of bins {}'.format(binned_spike_train.shape,
-                                                                                               np.unique(
-                                                                                                   binned_spike_train,
-                                                                                                   return_counts=True)))
-    return binned_spike_train
+    edges = _bin_edges(trial_duration, bin_width)
+    return np.asarray([np.histogram(trial, bins=edges)[0] for trial in trials])
 
 
-def get_trials(spike_times_, signal_len_, n_trials_, trial_len_, verbose_=False):
-    # get random trail starts and ends
-    trials_start = [randrange(0, signal_len_-trial_len_+1) for i in range(n_trials_)]
-    trials_end = [trial_start + trial_len_ for trial_start in trials_start]
-    trial_intervals = np.vstack((trials_start, trials_end)).T
-    if verbose_:
-        print('N trials {}, trail len {}, n trial starts {}, \ntrial starts {}, \ntrial starts {}'.format(n_trials_, trial_len_,
-                                                                                                          len(trials_start),
-                                                                                                          trials_start, trials_end))
-    # get spikes
-    spikes_trials = []
-    for i in range(n_trials_):
-        spikes_trial = spike_times_[np.logical_and(spike_times_ >= trial_intervals[i,0], spike_times_ < trial_intervals[i,1])]
-        spikes_trials.append(spikes_trial)
-
-    # realign all trails to start with 0
-    spikes_trials_realigned_l = []
-    for idx, trial in enumerate(spikes_trials):
-        spikes_trial_realigned = trial - trial_intervals[idx,0]
-        spikes_trials_realigned_l.append(spikes_trial_realigned)
-
-    return spikes_trials_realigned_l
-
-
-def bin_trials(spikes_trials_l_, trial_len_, bin_size_):
-    binned_spikes_trials_l = []
-
-    n_bin_edges =  int(trial_len_/bin_size_)
-    bins_ = np.linspace(0, bin_size_ * n_bin_edges, n_bin_edges + 1).astype(int)
-    for trial in spikes_trials_l_:
-        binned_spike_train, _ = np.histogram(trial, bins_)
-        binned_spikes_trials_l.append(binned_spike_train)
-    binned_spikes_trials_2d = np.asarray(binned_spikes_trials_l)
-
-    return binned_spikes_trials_2d
-
-
-def get_lv(spike_train_int_l_, verbose_=False):
+def get_lv(spike_times: ArrayLike, *, verbose: bool = False) -> float:
     """
     Calculate Local Variation (Lv) based on Shinomoto, 2009.
 
-    :param spike_train_int_l_: list, list of spike times (int)
-    :param verbose_: bool, default False, diagnostic printout if True, silent otherwise
+    :param spike_times: Ordered spike timestamps in any consistent time unit.
+    :param verbose: bool, default False, diagnostic printout if True, silent otherwise
     :return: float, Lv. If spike train contains < 3 spikes -> lv = np.nan.
     """
-    unit_spikes_ = np.asarray(spike_train_int_l_)
+    unit_spikes_ = np.asarray(spike_times)
     isi = np.diff(unit_spikes_)
 
     n_isi = len(isi)
@@ -157,10 +159,7 @@ def get_lv(spike_train_int_l_, verbose_=False):
         lv = (3/(n_isi - 1)) * sum_
     else:
         lv = np.nan
-        if verbose_:
+        if verbose:
             print('n_isi < 2: skipping the unit...')
 
     return lv
-
-
-

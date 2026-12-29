@@ -21,11 +21,11 @@ def _synthetic_spike_trains(n_trains=10, train_len_ms=TRAIN_LEN_MS, seed=123):
     return [
         np.unique(
             simulate_hawkes_thinning(
-                fr_hz_=50.0,
-                tau_ms_=100.0,
-                alpha_=0.3,
-                duration_ms_=train_len_ms,
-                seed_=seed + idx,
+                firing_rate_hz=50.0,
+                tau_ms=100.0,
+                alpha=0.3,
+                duration_ms=train_len_ms,
+                seed=seed + idx,
             ).astype(int)
         ).astype(np.float64)
         for idx in range(n_trains)
@@ -118,11 +118,11 @@ def test_acf_sttc_matches_elephant_for_synthetic_spike_trains(synthetic_spike_tr
         actual = np.asarray(
             acf_sttc(
                 spikes,
-                N_LAGS,
-                lag_shift_=ACF_LAG_MS,
-                sttc_dt_=ACF_STTC_DT_MS,
-                signal_length_=TRAIN_LEN_MS,
-                verbose_=False,
+                n_lags=N_LAGS,
+                lag_shift=ACF_LAG_MS,
+                sttc_dt=ACF_STTC_DT_MS,
+                duration=TRAIN_LEN_MS,
+                verbose=False,
             ),
             dtype=np.float64,
         )

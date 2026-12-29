@@ -89,12 +89,29 @@ if __name__ == "__main__":
                 print(f'calculating for {m_iteration} resampling iterations')
                 pearsonr_avg_taus_l, sttc_avg_taus_l, sttc_concat_taus_l = [], [], []
                 for m in range(m_iteration):
-                    spikes_trials = get_trials(spikes, signal_len, n_trials, trial_len, verbose_=False)
-                    spikes_trials_binned = bin_trials(spikes_trials, trial_len, int(bin_size * (fs / 1000)))
+                    spikes_trials = get_trials(
+                        spikes,
+                        duration=signal_len,
+                        n_trials=n_trials,
+                        trial_duration=trial_len,
+                        verbose=False,
+                    )
+                    spikes_trials_binned = bin_trials(
+                        spikes_trials,
+                        bin_width=int(bin_size * (fs / 1000)),
+                        trial_duration=trial_len,
+                    )
                     # pearsonr
-                    _, acf_average = acf_pearsonr_trial_avg(spikes_trials_binned, n_lags, verbose_=False)
+                    _, acf_average = acf_pearsonr_trial_avg(
+                        spikes_trials_binned,
+                        n_lags=n_lags,
+                        verbose=False,
+                    )
                     fit_popt, fit_pcov, tau, tau_ci, fit_r_squared, explained_var, log_message = fit_single_exp(
-                        acf_average, start_idx_=1, exp_fun_=func_single_exp)
+                        acf_average,
+                        start_index=1,
+                        model=func_single_exp,
+                    )
                     pearsonr_avg_taus_l.append({'tau':tau,
                                           'tau_lower':tau_ci[0],
                                           'tau_upper':tau_ci[1],
@@ -104,13 +121,19 @@ if __name__ == "__main__":
                                           'pcov': fit_pcov,
                                           'log_message': log_message})
                     # sttc avg
-                    _, sttc_acf_average = acf_sttc_trial_avg(spikes_trials, n_lags_=n_lags,
-                                                                           lag_shift_=int(bin_size * (fs / 1000)),
-                                                                           sttc_dt_=sttc_dt_avg,
-                                                                           zero_padding_len_=int(150 * (fs / 1000)),
-                                                                           verbose_=False)
+                    _, sttc_acf_average = acf_sttc_trial_avg(
+                        spikes_trials,
+                        n_lags=n_lags,
+                        bin_width=int(bin_size * (fs / 1000)),
+                        sttc_dt=sttc_dt_avg,
+                        trial_spacing=int(150 * (fs / 1000)),
+                        verbose=False,
+                    )
                     fit_popt, fit_pcov, tau, tau_ci, fit_r_squared, explained_var, log_message = fit_single_exp(
-                        sttc_acf_average, start_idx_=1, exp_fun_=func_single_exp)
+                        sttc_acf_average,
+                        start_index=1,
+                        model=func_single_exp,
+                    )
                     sttc_avg_taus_l.append({'tau':tau,
                                           'tau_lower':tau_ci[0],
                                           'tau_upper':tau_ci[1],
@@ -120,14 +143,20 @@ if __name__ == "__main__":
                                           'pcov': fit_pcov,
                                           'log_message': log_message})
                     # sttc concat
-                    acf_concat = acf_sttc_trial_concat(spikes_trials, n_lags_=n_lags,
-                                                       lag_shift_=int(bin_size * (fs / 1000)),
-                                                       sttc_dt_=sttc_dt_concat,
-                                                       trial_len_=trial_len,
-                                                       zero_padding_len_=int(3000 * (fs / 1000)),
-                                                       verbose_=False)
+                    acf_concat = acf_sttc_trial_concat(
+                        spikes_trials,
+                        n_lags=n_lags,
+                        lag_shift=int(bin_size * (fs / 1000)),
+                        sttc_dt=sttc_dt_concat,
+                        trial_duration=trial_len,
+                        trial_spacing=int(3000 * (fs / 1000)),
+                        verbose=False,
+                    )
                     fit_popt, fit_pcov, tau, tau_ci, fit_r_squared, explained_var, log_message = fit_single_exp(
-                        acf_concat, start_idx_=1, exp_fun_=func_single_exp)
+                        acf_concat,
+                        start_index=1,
+                        model=func_single_exp,
+                    )
                     sttc_concat_taus_l.append({'tau':tau,
                                           'tau_lower':tau_ci[0],
                                           'tau_upper':tau_ci[1],

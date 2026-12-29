@@ -25,8 +25,18 @@ Development towards version 2.0.0.
 ### Changed
 
 - Moved numerical implementations from `isttc.scripts` to `isttc._core`.
-  The public imports in `isttc.acfunc`, `isttc.tau` and `isttc.spike_utils`
-  remain unchanged.
+- **Breaking API change.** Removed trailing underscores from public parameter
+  names and made settings keyword-only. The first data argument can still
+  be positional. The simulator requires named arguments throughout. The two
+  optimizer model functions keep their positional signatures.
+- Renamed `bin_spike_train_fixed_len` to `bin_spike_train`. Supply `bin_width`
+  and `duration` in the same time unit as the spikes. Convert milliseconds
+  to samples in the caller when working with sample indices. Both binning
+  functions now support fractional bin widths.
+- Renamed the trial spacing argument to `trial_spacing` and the trial-average
+  STTC bin width to `bin_width`. All ACF estimators use `n_lags`.
+  The fitting functions use `start_index` and the single-exponential fits
+  accept a custom `model`.
 - Moved the research scripts out of the Python package into `paper/`,
   `research/monkey/` and `archive/abctau/`. The abcTau runner with a
   timeout is now `paper/abctau/analysis/run_abctau_with_timeout.py`.

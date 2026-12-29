@@ -8,7 +8,7 @@ from statsmodels.tsa.stattools import acf
 from isttc.acfunc import acf_pearsonr_trial_avg, acf_sttc_trial_avg, acf_sttc_trial_concat, acf_sttc
 from isttc.tau import fit_single_exp, func_single_exp
 from config.load_config import folder
-from isttc.spike_utils import bin_spike_train_fixed_len
+from isttc.spike_utils import bin_spike_train
 
 # ========== Parameters ==========
 # ACF calculation params
@@ -46,8 +46,11 @@ if __name__ == "__main__":
 
         # bin
         all_binned = [
-            bin_spike_train_fixed_len(
-                [int(spike) for spike in st], bin_size, fs, duration_ms[i], verbose_=False
+            bin_spike_train(
+                [int(spike) for spike in st],
+                bin_width=bin_size,
+                duration=duration_ms[i],
+                verbose=False,
             )
             for i, st in enumerate(spike_trains)
         ]
@@ -68,7 +71,7 @@ if __name__ == "__main__":
             if idx % 100 == 0:
                 print(f'[ACF] Fitting unit {idx + 1}/{len(acf_full_l)} ({datetime.now()})')
             start = time.perf_counter()
-            fit = fit_single_exp(acf_vals, start_idx_=1, exp_fun_=func_single_exp)
+            fit = fit_single_exp(acf_vals, start_index=1, model=func_single_exp)
             elapsed_fit = time.perf_counter() - start
             acf_results[idx] = {
                 'taus': {
@@ -103,7 +106,14 @@ if __name__ == "__main__":
                 print(f'[iSTTC] Processing unit {idx}')
             st_int = np.asarray([int(spike) for spike in st])
             start = time.perf_counter()
-            acf_unit = acf_sttc(st_int, n_lags, bin_size, sttc_dt_full, duration_ms[idx], verbose_=False)
+            acf_unit = acf_sttc(
+                st_int,
+                n_lags=n_lags,
+                lag_shift=bin_size,
+                sttc_dt=sttc_dt_full,
+                duration=duration_ms[idx],
+                verbose=False,
+            )
             elapsed_acf = time.perf_counter() - start
             acf_elapsed_time_l.append(elapsed_acf)
             isttc_full_l.append(acf_unit)
@@ -115,7 +125,7 @@ if __name__ == "__main__":
             if idx % 100 == 0:
                 print(f'[iSTTC] Fitting unit {idx + 1}/{len(isttc_full_l)} ({datetime.now()})')
             start = time.perf_counter()
-            fit = fit_single_exp(acf_vals, start_idx_=1, exp_fun_=func_single_exp)
+            fit = fit_single_exp(acf_vals, start_index=1, model=func_single_exp)
             elapsed_fit = time.perf_counter() - start
             isttc_results[idx] = {
                 'taus': {
@@ -159,12 +169,16 @@ if __name__ == "__main__":
                 spikes_trials_binned = trial_binned_dict[k][m]
 
                 start = time.perf_counter()
-                acf_matrix, acf_avg = acf_pearsonr_trial_avg(spikes_trials_binned, n_lags, verbose_=False)
+                acf_matrix, acf_avg = acf_pearsonr_trial_avg(
+                    spikes_trials_binned,
+                    n_lags=n_lags,
+                    verbose=False,
+                )
                 elapsed_acf = time.perf_counter() - start
                 elapsed_acf_l.append(elapsed_acf)
 
                 start = time.perf_counter()
-                fit = fit_single_exp(acf_avg, start_idx_=1, exp_fun_=func_single_exp)
+                fit = fit_single_exp(acf_avg, start_index=1, model=func_single_exp)
                 elapsed_fit = time.perf_counter() - start
                 elapsed_fit_l.append(elapsed_fit)
 
@@ -208,12 +222,12 @@ if __name__ == "__main__":
                     print(f'Sampling iteration {m}')
                 spikes_trials = trial_dict[k][m]
                 acf_matrix, acf_avg = acf_sttc_trial_avg(spikes_trials,
-                                                         n_lags_=n_lags,
-                                                         lag_shift_=bin_size,
-                                                         sttc_dt_=sttc_dt_avg,
-                                                         zero_padding_len_=int(150 * (fs / 1000)), # 150 ms is default
-                                                         verbose_=False)
-                fit = fit_single_exp(acf_avg, start_idx_=1, exp_fun_=func_single_exp)
+                                                         n_lags=n_lags,
+                                                         bin_width=bin_size,
+                                                         sttc_dt=sttc_dt_avg,
+                                                         trial_spacing=int(150 * (fs / 1000)), # 150 ms is default
+                                                         verbose=False)
+                fit = fit_single_exp(acf_avg, start_index=1, model=func_single_exp)
                 isttc_avg_taus_l.append({
                     'tau': fit[2], 'tau_lower': fit[3][0], 'tau_upper': fit[3][1],
                     'fit_r_squared': fit[4], 'explained_var': fit[5],
@@ -255,17 +269,17 @@ if __name__ == "__main__":
 
                 start = time.perf_counter()
                 acf_concat = acf_sttc_trial_concat(spikes_trials,
-                                                   n_lags_=n_lags,
-                                                   lag_shift_=bin_size,
-                                                   sttc_dt_=sttc_dt_full,
-                                                   trial_len_=trial_len,
-                                                   zero_padding_len_=int(3*trial_len * (fs / 1000)), # 3 is default
-                                                   verbose_=False)
+                                                   n_lags=n_lags,
+                                                   lag_shift=bin_size,
+                                                   sttc_dt=sttc_dt_full,
+                                                   trial_duration=trial_len,
+                                                   trial_spacing=int(3*trial_len * (fs / 1000)), # 3 is default
+                                                   verbose=False)
                 elapsed_acf = time.perf_counter() - start
                 elapsed_acf_l.append(elapsed_acf)
 
                 start = time.perf_counter()
-                fit = fit_single_exp(acf_concat, start_idx_=1, exp_fun_=func_single_exp)
+                fit = fit_single_exp(acf_concat, start_index=1, model=func_single_exp)
                 elapsed_fit = time.perf_counter() - start
                 elapsed_fit_l.append(elapsed_fit)
 

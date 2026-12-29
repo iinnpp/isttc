@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 import os
 from config.load_config import folder
-from isttc.spike_utils import bin_spike_train_fixed_len
+from isttc.spike_utils import bin_spike_train
 
 
 def prep_data_for_csv(units_l, n_units):
@@ -286,6 +286,7 @@ if __name__ == "__main__":
                                                + str(cut_interval[1]) + '.pkl')
 
     if bin_data:
+        bin_width_samples = int(fs / 1000 * bin_size_ms)
         print(f'Binning spikes, bin size {bin_size_ms} ms ...')
 
         # load data
@@ -312,8 +313,11 @@ if __name__ == "__main__":
             spike_count_pfdl_l.append(unit[3])
             firing_rate_pfdl_l.append(unit[4])
             spike_train = list(map(int, unit[5:]))
-            binned_spike_train = bin_spike_train_fixed_len(spike_train, bin_size_ms, fs, signal_len_fs,
-                                                           verbose_=False)
+            binned_spike_train = bin_spike_train(
+                spike_train,
+                bin_width=bin_width_samples,
+                duration=signal_len_fs,
+            )
             spike_binned_pfdl_l.append(binned_spike_train)
 
         unit_id_pfp_l, trial_id_pfp_l, condition_id_pfp_l, spike_count_pfp_l, firing_rate_pfp_l, spike_binned_pfp_l = [], [], [], [], [], []
@@ -324,8 +328,11 @@ if __name__ == "__main__":
             spike_count_pfp_l.append(unit[3])
             firing_rate_pfp_l.append(unit[4])
             spike_train = list(map(int, unit[5:]))
-            binned_spike_train = bin_spike_train_fixed_len(spike_train, bin_size_ms, fs, signal_len_fs,
-                                                           verbose_=False)
+            binned_spike_train = bin_spike_train(
+                spike_train,
+                bin_width=bin_width_samples,
+                duration=signal_len_fs,
+            )
             spike_binned_pfp_l.append(binned_spike_train)
 
         # save in csv

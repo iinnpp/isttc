@@ -1,12 +1,16 @@
 """Estimate intrinsic timescale (tau) from autocorrelation functions."""
 
-import numpy as np
 import warnings
+from typing import Callable, Optional
 
+import numpy as np
+from numpy.typing import ArrayLike
 from scipy import stats
 from scipy.optimize import curve_fit, OptimizeWarning
 from sklearn.metrics import explained_variance_score, r2_score
 
+
+ExpModel = Callable[[np.ndarray, float, float, float], np.ndarray]
 
 MAX_FIT_EVALUATIONS = 1_000_000_000
 TAU_PARAM_INDEX = 1
@@ -123,14 +127,15 @@ def _sort_multi_exp_fit(popt, pcov):
 
 
 def fit_multi_exponential(
-    ydata_to_fit_,
-    lag_times_=None,
-    start_idx_=1,
-    max_components_=4,
-    min_component_fraction_=0.01,
-    min_tau_=None,
-    max_tau_=None,
-    n_initializations_=5,
+    acf: ArrayLike,
+    *,
+    lag_times: Optional[ArrayLike] = None,
+    start_index: int = 1,
+    max_components: int = 4,
+    min_component_fraction: float = 0.01,
+    min_tau: Optional[float] = None,
+    max_tau: Optional[float] = None,
+    n_initializations: int = 5,
 ):
     """Fit and select 1--4 exponential components with an additive baseline.
 
@@ -140,44 +145,44 @@ def fit_multi_exponential(
     models are ranked by ``BIC = n * log(RSS / n) + k * log(n)``, where
     ``k = 2 * n_components + 1``. A candidate is eligible for selection only
     when every exponential component contributes at least
-    ``min_component_fraction_`` of the total exponential amplitude. The
+    ``min_component_fraction`` of the total exponential amplitude. The
     baseline is excluded from both this contribution calculation and the
     amplitude-weighted effective timescale. No R-squared threshold is applied;
     R-squared and explained variance are returned only as diagnostics.
 
-    :param ydata_to_fit_: 1D autocorrelation values.
-    :param lag_times_: Optional 1D lag values in physical units. If omitted,
+    :param acf: 1D autocorrelation values.
+    :param lag_times: Optional 1D lag values in physical units. If omitted,
         sample indices are used and returned taus are therefore in lag steps.
-    :param start_idx_: Index of the first lag included in fitting.
-    :param max_components_: Maximum number of exponential components (1--4).
-    :param min_component_fraction_: Minimum fractional amplitude per component.
-    :param min_tau_: Optional lower timescale bound, in ``lag_times_`` units.
-    :param max_tau_: Optional upper timescale bound, in ``lag_times_`` units.
-    :param n_initializations_: Number of deterministic initializations per model.
+    :param start_index: Index of the first lag included in fitting.
+    :param max_components: Maximum number of exponential components (1--4).
+    :param min_component_fraction: Minimum fractional amplitude per component.
+    :param min_tau: Optional lower timescale bound, in ``lag_times`` units.
+    :param max_tau: Optional upper timescale bound, in ``lag_times`` units.
+    :param n_initializations: Number of deterministic initializations per model.
     :return: Dictionary containing the selected baseline, all selected taus
         and coefficients, the effective timescale of the baseline-subtracted
         decay, fit diagnostics, and results for every candidate.
     """
-    ydata = np.asarray(ydata_to_fit_, dtype=float)
+    ydata = np.asarray(acf, dtype=float)
     if ydata.ndim != 1:
-        raise ValueError("ydata_to_fit_ must be one-dimensional")
-    if lag_times_ is None:
-        lag_times = np.arange(ydata.size, dtype=float)
+        raise ValueError("acf must be one-dimensional")
+    if lag_times is None:
+        time_axis = np.arange(ydata.size, dtype=float)
     else:
-        lag_times = np.asarray(lag_times_, dtype=float)
-        if lag_times.ndim != 1 or lag_times.shape != ydata.shape:
-            raise ValueError("lag_times_ must be one-dimensional and match the ACF shape")
-    if not 0 <= start_idx_ < ydata.size:
-        raise ValueError("start_idx_ must index an element of the ACF")
-    if not 1 <= max_components_ <= 4:
-        raise ValueError("max_components_ must be between 1 and 4")
-    if not 0 <= min_component_fraction_ < 1:
-        raise ValueError("min_component_fraction_ must be in [0, 1)")
-    if n_initializations_ < 1:
-        raise ValueError("n_initializations_ must be at least 1")
+        time_axis = np.asarray(lag_times, dtype=float)
+        if time_axis.ndim != 1 or time_axis.shape != ydata.shape:
+            raise ValueError("lag_times must be one-dimensional and match the ACF shape")
+    if not 0 <= start_index < ydata.size:
+        raise ValueError("start_index must index an element of the ACF")
+    if not 1 <= max_components <= 4:
+        raise ValueError("max_components must be between 1 and 4")
+    if not 0 <= min_component_fraction < 1:
+        raise ValueError("min_component_fraction must be in [0, 1)")
+    if n_initializations < 1:
+        raise ValueError("n_initializations must be at least 1")
 
-    x_fit = lag_times[start_idx_:]
-    y_fit = ydata[start_idx_:]
+    x_fit = time_axis[start_index:]
+    y_fit = ydata[start_index:]
     finite = np.isfinite(x_fit) & np.isfinite(y_fit)
     x_fit = x_fit[finite]
     y_fit = y_fit[finite]
@@ -188,24 +193,24 @@ def fit_multi_exponential(
     if np.any(x_fit < 0):
         raise ValueError("Fitted lag times must be non-negative")
 
-    positive_steps = np.diff(np.unique(lag_times[np.isfinite(lag_times)]))
+    positive_steps = np.diff(np.unique(time_axis[np.isfinite(time_axis)]))
     positive_steps = positive_steps[positive_steps > 0]
     inferred_min_tau = float(np.min(positive_steps)) if positive_steps.size else np.nan
-    min_tau = inferred_min_tau if min_tau_ is None else float(min_tau_)
-    max_tau = float(np.max(x_fit)) if max_tau_ is None else float(max_tau_)
-    if not np.isfinite(min_tau) or not np.isfinite(max_tau) or min_tau <= 0:
-        raise ValueError("Timescale bounds must be finite and min_tau_ must be positive")
-    if max_tau <= min_tau:
-        raise ValueError("max_tau_ must be greater than min_tau_")
+    resolved_min_tau = inferred_min_tau if min_tau is None else float(min_tau)
+    resolved_max_tau = float(np.max(x_fit)) if max_tau is None else float(max_tau)
+    if not np.isfinite(resolved_min_tau) or not np.isfinite(resolved_max_tau) or resolved_min_tau <= 0:
+        raise ValueError("Timescale bounds must be finite and min_tau must be positive")
+    if resolved_max_tau <= resolved_min_tau:
+        raise ValueError("max_tau must be greater than min_tau")
 
     candidate_fits = []
     initialization_offsets = (
         np.asarray([0.0])
-        if n_initializations_ == 1
-        else np.linspace(-0.2, 0.2, n_initializations_)
+        if n_initializations == 1
+        else np.linspace(-0.2, 0.2, n_initializations)
     )
 
-    for n_components in range(1, max_components_ + 1):
+    for n_components in range(1, max_components + 1):
         n_params = 2 * n_components + 1
         if x_fit.size <= n_params:
             candidate_fits.append({
@@ -215,18 +220,18 @@ def fit_multi_exponential(
             continue
 
         lower_bounds = np.concatenate([
-            np.tile([0.0, min_tau], n_components),
+            np.tile([0.0, resolved_min_tau], n_components),
             [-np.inf],
         ])
         upper_bounds = np.concatenate([
-            np.tile([np.inf, max_tau], n_components),
+            np.tile([np.inf, resolved_max_tau], n_components),
             [np.inf],
         ])
         best_attempt = None
 
         for offset in initialization_offsets:
             p0 = _multi_exp_initial_parameters(
-                x_fit, y_fit, n_components, min_tau, max_tau, offset
+                x_fit, y_fit, n_components, resolved_min_tau, resolved_max_tau, offset
             )
             try:
                 with warnings.catch_warnings():
@@ -265,7 +270,7 @@ def fit_multi_exponential(
             if coefficient_sum > 0
             else np.zeros_like(coefficients)
         )
-        passes_contribution = bool(np.all(fractions >= min_component_fraction_))
+        passes_contribution = bool(np.all(fractions >= min_component_fraction))
         safe_rss = max(rss, np.finfo(float).tiny)
         bic = float(
             x_fit.size * np.log(safe_rss / x_fit.size)
@@ -329,25 +334,30 @@ def fit_multi_exponential(
     }
 
 
-def fit_single_exp(ydata_to_fit_, start_idx_=1, exp_fun_=func_single_exp):
+def fit_single_exp(
+    acf: ArrayLike,
+    *,
+    start_index: int = 1,
+    model: ExpModel = func_single_exp,
+):
     """Fit an exponential function to one ACF using non-linear least squares.
 
     Confidence interval is estimated using Student's t-distribution.
 
-    :param ydata_to_fit_: 1D array, dependent data to fit
-    :param start_idx_: int, index to start fitting from (default: 1)
-    :param exp_fun_: function, the exponential function to fit
+    :param acf: 1D array, dependent data to fit
+    :param start_index: int, index to start fitting from (default: 1)
+    :param model: function, the exponential function to fit
     :return: fit_popt, fit_pcov, tau, tau_CI, fit_r_squared, explained_var, log_message
     """
-    t = np.arange(len(ydata_to_fit_))
-    x_fit = t[start_idx_:]
-    y_fit = ydata_to_fit_[start_idx_:]
+    t = np.arange(len(acf))
+    x_fit = t[start_index:]
+    y_fit = acf[start_index:]
 
     with warnings.catch_warnings():
         warnings.filterwarnings('error')
         try:
             popt, pcov = curve_fit(
-                exp_fun_,
+                model,
                 x_fit,
                 y_fit,
                 maxfev=MAX_FIT_EVALUATIONS,
@@ -357,7 +367,7 @@ def fit_single_exp(ydata_to_fit_, start_idx_=1, exp_fun_=func_single_exp):
             fit_pcov = pcov
             tau = fit_popt[TAU_PARAM_INDEX]
             tau_ci = _student_t_tau_ci(tau, fit_pcov, len(y_fit), len(fit_popt))
-            y_pred = exp_fun_(x_fit, *popt)
+            y_pred = model(x_fit, *popt)
             fit_r_squared, explained_var = _fit_quality(y_fit, y_pred)
             log_message = "ok"
         except (RuntimeError, OptimizeWarning, RuntimeWarning, ValueError) as error:
@@ -368,29 +378,34 @@ def fit_single_exp(ydata_to_fit_, start_idx_=1, exp_fun_=func_single_exp):
     return fit_popt, fit_pcov, tau, tau_ci, fit_r_squared, explained_var, log_message
 
 
-def fit_single_exp_2d(ydata_to_fit_2d_, start_idx_=1, exp_fun_=func_single_exp):
+def fit_single_exp_2d(
+    acfs: np.ndarray,
+    *,
+    start_index: int = 1,
+    model: ExpModel = func_single_exp,
+):
     """Fit an exponential function to stacked trial ACF values.
 
     Confidence interval is estimated using normal distribution.
 
-    :param exp_fun_:
-    :param ydata_to_fit_2d_: 1d array, the dependant data to fit
-    :param start_idx_: int, index to start fitting from
-    :return: fit_popt, fit_pcov, tau, fit_r_squared, log_message
+    :param model: Exponential model with parameters (amplitude, tau, offset).
+    :param acfs: 2D array, one ACF per row with lags along columns
+    :param start_index: int, index to start fitting from
+    :return: fit_popt, fit_pcov, tau, tau_ci, fit_r_squared, explained_var, log_message
     """
-    t = np.arange(start_idx_, ydata_to_fit_2d_.shape[1])
-    acf_1d = np.hstack(ydata_to_fit_2d_[:, start_idx_:])
-    t_1d = np.tile(t, reps=ydata_to_fit_2d_.shape[0])
+    t = np.arange(start_index, acfs.shape[1])
+    acf_1d = np.hstack(acfs[:, start_index:])
+    t_1d = np.tile(t, reps=acfs.shape[0])
 
     with warnings.catch_warnings():
         warnings.filterwarnings('error')
         try:
-            popt, pcov = curve_fit(exp_fun_, t_1d, acf_1d, maxfev=MAX_FIT_EVALUATIONS)
+            popt, pcov = curve_fit(model, t_1d, acf_1d, maxfev=MAX_FIT_EVALUATIONS)
             fit_popt = popt
             fit_pcov = pcov
             tau = fit_popt[TAU_PARAM_INDEX]
             tau_ci, tau_variance = _normal_tau_ci(tau, fit_pcov)
-            y_pred = exp_fun_(t_1d, *popt)
+            y_pred = model(t_1d, *popt)
             fit_r_squared, fit_explained_var = _fit_quality(acf_1d, y_pred)
             log_message = 'ok'
         except (RuntimeError, OptimizeWarning, RuntimeWarning, ValueError) as error:

@@ -8,7 +8,7 @@ from statsmodels.tsa.stattools import acf
 
 from isttc.acfunc import acf_sttc, acf_pearsonr_trial_avg, acf_sttc_trial_avg, acf_sttc_trial_concat
 from isttc.tau import fit_single_exp, func_single_exp
-from isttc.spike_utils import bin_spike_train_fixed_len
+from isttc.spike_utils import bin_spike_train
 from config.load_config import folder
 
 
@@ -92,11 +92,15 @@ if __name__ == "__main__":
         for k, v in params_dict.items():
             if v['calc']:
                 print(f'processing {k}')
+                bin_width_samples = int(fs / 1000 * v['bin_size'])
                 sua_list_binned_l = []
                 for j in range(len(sua_list)):
-                    binned_spike_train = bin_spike_train_fixed_len([int(spike) for spike in sua_list[j][8:]],
-                                                                   v['bin_size'], fs, signal_len,
-                                                                   verbose_=True)
+                    binned_spike_train = bin_spike_train(
+                        [int(spike) for spike in sua_list[j][8:]],
+                        bin_width=bin_width_samples,
+                        duration=signal_len,
+                        verbose=True,
+                    )
                     sua_list_binned_l.append(binned_spike_train)
 
                 write_sua_csv(data_folder + 'cut_' + str(min_to_keep) + 'min/sua_list_constrained_binned_' + k + '.csv',
@@ -135,8 +139,14 @@ if __name__ == "__main__":
                         sttc_dt = int(v['bin_size'] * (fs / 1000))
                         # print(lag_shift, sttc_dt)
                         spike_train_acf = np.asarray(
-                            acf_sttc(spike_train_int, v['n_lags'], lag_shift_=lag_shift, sttc_dt_=sttc_dt,
-                                     signal_length_=signal_len, verbose_=False))
+                            acf_sttc(
+                                spike_train_int,
+                                n_lags=v['n_lags'],
+                                lag_shift=lag_shift,
+                                sttc_dt=sttc_dt,
+                                duration=signal_len,
+                                verbose=False,
+                            ))
                         # print(spike_train_acf)
                         isttc_full_l.append(spike_train_acf)
 
@@ -202,11 +212,16 @@ if __name__ == "__main__":
                         print(f'Sampling iteration {m}')
                     spikes_trials_binned = trial_binned_dict[k][m]
 
-                    pearsonr_acf_matrix, pearsonr_acf_average = acf_pearsonr_trial_avg(spikes_trials_binned,
-                                                                                       n_lags,
-                                                                                       verbose_=False)
-                    fit_popt, fit_pcov, tau, tau_ci, fit_r_squared, explained_var, log_message = fit_single_exp(pearsonr_acf_average,
-                                                                                              start_idx_=1, exp_fun_=func_single_exp)
+                    pearsonr_acf_matrix, pearsonr_acf_average = acf_pearsonr_trial_avg(
+                        spikes_trials_binned,
+                        n_lags=n_lags,
+                        verbose=False,
+                    )
+                    fit_popt, fit_pcov, tau, tau_ci, fit_r_squared, explained_var, log_message = fit_single_exp(
+                        pearsonr_acf_average,
+                        start_index=1,
+                        model=func_single_exp,
+                    )
                     pearson_avg_l.append({'tau':tau,
                                           'tau_lower':tau_ci[0],
                                           'tau_upper':tau_ci[1],
@@ -238,14 +253,19 @@ if __name__ == "__main__":
                         print(f'Sampling iteration {m}')
                     spikes_trials = trial_dict[k][m]
 
-                    sttc_acf_matrix, sttc_acf_average = acf_sttc_trial_avg(spikes_trials,
-                                                                           n_lags_=n_lags,
-                                                                           lag_shift_=int(bin_size * (fs / 1000)),
-                                                                           sttc_dt_=sttc_dt_avg,
-                                                                           zero_padding_len_=int(150 * (fs / 1000)),
-                                                                           verbose_=False)
-                    fit_popt, fit_pcov, tau, tau_ci, fit_r_squared, explained_var, log_message = fit_single_exp(sttc_acf_average, start_idx_=1,
-                                                                                              exp_fun_=func_single_exp)
+                    sttc_acf_matrix, sttc_acf_average = acf_sttc_trial_avg(
+                        spikes_trials,
+                        n_lags=n_lags,
+                        bin_width=int(bin_size * (fs / 1000)),
+                        sttc_dt=sttc_dt_avg,
+                        trial_spacing=int(150 * (fs / 1000)),
+                        verbose=False,
+                    )
+                    fit_popt, fit_pcov, tau, tau_ci, fit_r_squared, explained_var, log_message = fit_single_exp(
+                        sttc_acf_average,
+                        start_index=1,
+                        model=func_single_exp,
+                    )
                     sttc_avg_l.append({'tau':tau,
                                           'tau_lower':tau_ci[0],
                                           'tau_upper':tau_ci[1],
@@ -277,15 +297,20 @@ if __name__ == "__main__":
                         print(f'Sampling iteration {m}')
                     spikes_trials = trial_dict[k][m]
 
-                    acf_concat = acf_sttc_trial_concat(spikes_trials,
-                                                       n_lags_=n_lags,
-                                                       lag_shift_=int(bin_size * (fs / 1000)),
-                                                       sttc_dt_=sttc_dt_concat,
-                                                       trial_len_=trial_len,
-                                                       zero_padding_len_=int(3000 * (fs / 1000)),
-                                                       verbose_=False)
-                    fit_popt, fit_pcov, tau, tau_ci, fit_r_squared, explained_var, log_message = fit_single_exp(acf_concat, start_idx_=1,
-                                                                                              exp_fun_=func_single_exp)
+                    acf_concat = acf_sttc_trial_concat(
+                        spikes_trials,
+                        n_lags=n_lags,
+                        lag_shift=int(bin_size * (fs / 1000)),
+                        sttc_dt=sttc_dt_concat,
+                        trial_duration=trial_len,
+                        trial_spacing=int(3000 * (fs / 1000)),
+                        verbose=False,
+                    )
+                    fit_popt, fit_pcov, tau, tau_ci, fit_r_squared, explained_var, log_message = fit_single_exp(
+                        acf_concat,
+                        start_index=1,
+                        model=func_single_exp,
+                    )
                     sttc_concat_l.append({'tau':tau,
                                           'tau_lower':tau_ci[0],
                                           'tau_upper':tau_ci[1],

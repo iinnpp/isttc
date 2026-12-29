@@ -21,28 +21,18 @@ LAG_SHIFT_MS = 50
 DT_MS = 25
 
 
-def reference_acf(spikes, n_lags, lag_shift_ms, dt_ms, duration_ms):
-    return np.asarray(
-        acf_sttc(
-            spikes,
-            n_lags,
-            lag_shift_=lag_shift_ms,
-            sttc_dt_=dt_ms,
-            signal_length_=duration_ms,
-            verbose_=False,
-        ),
-        dtype=np.float32,
-    )
+def reference_acf(spikes, **options):
+    return np.asarray(acf_sttc(spikes, **options), dtype=np.float32)
 
 
-def time_call(func, *args):
+def time_call(func, spikes, options):
     start = time.perf_counter()
-    func(*args)
+    func(spikes, **options)
     return time.perf_counter() - start
 
 
-def median_runtime(func, args, repeats):
-    return statistics.median(time_call(func, *args) for _ in range(repeats))
+def median_runtime(func, spikes, options, repeats):
+    return statistics.median(time_call(func, spikes, options) for _ in range(repeats))
 
 
 def build_parameter_settings(num_settings):
@@ -56,35 +46,33 @@ def build_parameter_settings(num_settings):
 
 
 def run_benchmark(args):
+    options = dict(
+        n_lags=args.n_lags,
+        lag_shift=LAG_SHIFT_MS,
+        sttc_dt=DT_MS,
+        duration=args.duration_ms,
+    )
     rows = []
     settings = build_parameter_settings(args.num_settings)
 
     for seed, (fr_hz, tau_ms, alpha) in enumerate(settings, start=args.seed):
         spikes = simulate_hawkes_thinning(
-            fr_hz_=fr_hz,
-            tau_ms_=tau_ms,
-            alpha_=alpha,
-            duration_ms_=args.duration_ms,
-            seed_=seed,
+            firing_rate_hz=fr_hz,
+            tau_ms=tau_ms,
+            alpha=alpha,
+            duration_ms=args.duration_ms,
+            seed=seed,
         )
 
-        expected = reference_acf(spikes, args.n_lags, LAG_SHIFT_MS, DT_MS, args.duration_ms)
-        actual = acf_sttc_fast(spikes, args.n_lags, LAG_SHIFT_MS, DT_MS, args.duration_ms)
+        expected = reference_acf(spikes, **options)
+        actual = acf_sttc_fast(spikes, **options)
         max_abs_error = float(np.nanmax(np.abs(actual - expected)))
 
-        acf_sttc_fast(spikes, args.n_lags, LAG_SHIFT_MS, DT_MS, args.duration_ms)
-        reference_acf(spikes, args.n_lags, LAG_SHIFT_MS, DT_MS, args.duration_ms)
+        acf_sttc_fast(spikes, **options)
+        reference_acf(spikes, **options)
 
-        fast_s = median_runtime(
-            acf_sttc_fast,
-            (spikes, args.n_lags, LAG_SHIFT_MS, DT_MS, args.duration_ms),
-            args.repeats,
-        )
-        reference_s = median_runtime(
-            reference_acf,
-            (spikes, args.n_lags, LAG_SHIFT_MS, DT_MS, args.duration_ms),
-            args.repeats,
-        )
+        fast_s = median_runtime(acf_sttc_fast, spikes, options, args.repeats)
+        reference_s = median_runtime(reference_acf, spikes, options, args.repeats)
         speedup = reference_s / fast_s
 
         rows.append(

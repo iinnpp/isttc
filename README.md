@@ -55,6 +55,37 @@ Pochinok, I., Hanganu-Opatz, I. L., & Chini, M. (2026). iSTTC: A robust method f
 
 ### Functions
 
+#### Calling conventions and time units in v2
+
+Pass the data as the first argument or by name. Give all settings by name,
+including every argument of `simulate_hawkes_thinning`. The two exponential
+model functions still accept positional parameters for curve fitting.
+
+Use the same time unit for spike timestamps, durations, bin widths, lag shifts,
+STTC windows and trial spacing within a call. No sampling frequency is inferred.
+The simulator takes `firing_rate_hz`, `tau_ms` and `duration_ms` and returns
+spike times in milliseconds. Use whole time steps for random trial sampling
+and for lag shifts in the reference and concatenated STTC implementations.
+
+For example, a 50 ms bin spans 1,500 samples at 30 kHz. Convert the bin
+width once when working with sample indices.
+
+```python
+from isttc.spike_utils import bin_spike_train, bin_trials
+
+spikes_ms = [10, 25, 70]
+counts = bin_spike_train(spikes_ms, bin_width=50, duration=100)
+trials = bin_trials([spikes_ms], bin_width=50, trial_duration=100)
+
+sampling_rate_hz = 30_000
+width_samples = int(50 * sampling_rate_hz / 1000)
+counts_samples = bin_spike_train([300, 750, 2100], bin_width=width_samples, duration=3000)
+```
+
+Both spike trains yield counts of `[2, 1]`. Binning drops a partial final bin
+and includes the right edge of the last complete bin. For trial-based STTC,
+`trial_spacing` is the offset between consecutive trial starts.
+
 #### `acf_sttc()`
 
 Computes an **autocorrelation function (ACF)** for a spike train using the modified version of **Spike Time Tiling Coefficient (STTC)** ([Cutts and Eglen 2014][isttc]). This method quantifies temporal dependencies while remaining robust to firing rate variability and sparse spiking.  
@@ -62,18 +93,21 @@ Computes an **autocorrelation function (ACF)** for a spike train using the modif
 [isttc]:https://pubmed.ncbi.nlm.nih.gov/25339742/
 
 ```python
-acf_sttc(signal_, n_lags_, lag_shift_, sttc_dt_, signal_length_, verbose_=False)
+def acf_sttc(spike_times, *, n_lags, lag_shift, sttc_dt, duration, verbose=False): ...
 ```
 [go to implementation][acf_sttc]
 
-[acf_sttc]:src/isttc/_core/autocorrelation.py#L345
+[acf_sttc]:src/isttc/_core/autocorrelation.py#L354
 
 #### `acf_sttc_fast()`
 
-Computes the same **autocorrelation function (ACF)** as `acf_sttc()`, but uses a faster STTC implementation with `np.searchsorted` for spike-window matching. It is intended as a drop-in replacement for long spike trains and returns values matching `acf_sttc()` within numerical precision.
+Uses `np.searchsorted` for spike-window matching and returns a float32 array.
+For comparison with `acf_sttc()`, use integer lag shifts and keep the largest
+shift below the recording duration. Fractional shifts and the endpoint can
+produce different results in the two implementations.
 
 ```python
-acf_sttc_fast(signal_, n_lags_, lag_shift_, sttc_dt_, signal_length_, verbose_=False)
+def acf_sttc_fast(spike_times, *, n_lags, lag_shift, sttc_dt, duration, verbose=False): ...
 ```
 
 Benchmarking on 1000 synthetic Hawkes spike trains spanning firing rates from 0.01 to 10 Hz, timescales from 50 to 300 ms, and excitation strengths from 0.1 to 0.9 showed:
@@ -91,16 +125,18 @@ python benchmarks/benchmark_acf_sttc_fast.py --num-settings 1000 --repeats 1
 
 [go to implementation][acf_sttc_fast]
 
-[acf_sttc_fast]:src/isttc/_core/autocorrelation.py#L444
+[acf_sttc_fast]:src/isttc/_core/autocorrelation.py#L463
 
 #### `acf_sttc_trial_concat()`
 
 Computes the **autocorrelation function (ACF)** across multiple spike train trials using a modified **Spike Time Tiling Coefficient (STTC)**. Each trial is **zero-padded** before concatenation to prevent artificial correlations across trial boundaries. 
 
 ```python
-acf_sttc_trial_concat(spike_train_l_, n_lags_, lag_shift_, sttc_dt_, trial_len_, zero_padding_len_, verbose_=False)
+def acf_sttc_trial_concat(
+    trials, *, n_lags, lag_shift, sttc_dt, trial_duration, trial_spacing, verbose=True
+): ...
 ```
 
 [go to implementation][acf_sttc_trial_concat]
 
-[acf_sttc_trial_concat]:src/isttc/_core/autocorrelation.py#L482
+[acf_sttc_trial_concat]:src/isttc/_core/autocorrelation.py#L510

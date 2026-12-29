@@ -27,7 +27,7 @@ def test_fit_single_exp_ci_uses_only_fitted_observations(monkeypatch):
     monkeypatch.setattr(fitting, "curve_fit", fake_curve_fit)
     monkeypatch.setattr(fitting, "_student_t_tau_ci", fake_student_t_tau_ci)
 
-    fit = fit_single_exp(ydata, start_idx_=1)
+    fit = fit_single_exp(ydata, start_index=1)
 
     assert captured["n_observations"] == 10
     assert captured["n_params"] == 3
@@ -48,13 +48,8 @@ def test_one_component_multi_exp_is_nested_with_single_exp():
     lag_steps = np.arange(101, dtype=float)
     acf = 0.4 * (np.exp(-lag_steps / 12.0) + 0.075)
 
-    single_fit = fit_single_exp(acf, start_idx_=1)
-    multi_fit = fit_multi_exponential(
-        acf,
-        lag_times_=lag_steps,
-        start_idx_=1,
-        max_components_=1,
-    )
+    single_fit = fit_single_exp(acf, start_index=1)
+    multi_fit = fit_multi_exponential(acf, lag_times=lag_steps, start_index=1, max_components=1)
 
     single_amplitude, single_tau, single_scaled_offset = single_fit[0]
     np.testing.assert_allclose(multi_fit["coefficients"], [single_amplitude], rtol=1e-6)
@@ -77,11 +72,7 @@ def test_fit_multi_exponential_selects_two_components_and_returns_all_taus():
         + rng.normal(0.0, 0.001, lag_times.size)
     )
 
-    fit = fit_multi_exponential(
-        acf,
-        lag_times_=lag_times,
-        max_components_=3,
-    )
+    fit = fit_multi_exponential(acf, lag_times=lag_times, max_components=3)
 
     assert fit["log_message"] == "ok"
     assert fit["n_components"] == 2
@@ -96,12 +87,7 @@ def test_multi_exp_baseline_prevents_upper_bound_timescale_artifact():
     lag_times = np.arange(0.0, 1001.0, 10.0)
     acf = 0.3 * np.exp(-lag_times / 100.0) + 0.03
     fits = [
-        fit_multi_exponential(
-            acf,
-            lag_times_=lag_times,
-            max_components_=2,
-            max_tau_=max_tau,
-        )
+        fit_multi_exponential(acf, lag_times=lag_times, max_components=2, max_tau=max_tau)
         for max_tau in (500.0, 1000.0, 5000.0)
     ]
 
@@ -117,11 +103,7 @@ def test_fit_multi_exponential_does_not_reject_low_r_squared():
         -0.2, 0.3, -0.3, 0.2, -0.4, 0.1, -0.5, 0.0, -0.6, -0.1,
     ])
 
-    fit = fit_multi_exponential(
-        acf,
-        lag_times_=lag_times,
-        max_components_=1,
-    )
+    fit = fit_multi_exponential(acf, lag_times=lag_times, max_components=1)
 
     assert fit["log_message"] == "ok"
     assert fit["n_components"] == 1
@@ -136,12 +118,7 @@ def test_fit_multi_exponential_rejects_component_below_one_percent():
         + 0.02
     )
 
-    fit = fit_multi_exponential(
-        acf,
-        lag_times_=lag_times,
-        max_components_=2,
-        min_component_fraction_=0.01,
-    )
+    fit = fit_multi_exponential(acf, lag_times=lag_times, max_components=2, min_component_fraction=0.01)
     one_component, two_component = fit["candidate_fits"]
 
     # BIC alone prefers the exact two-component fit, but its 0.5% component
@@ -158,29 +135,25 @@ def _recover_hawkes_timescale(target_tau_ms, seed):
     lag_shift_ms = 10.0
     n_lags = 100
     spikes = simulate_hawkes_thinning(
-        fr_hz_=5.0,
-        tau_ms_=target_tau_ms,
-        alpha_=0.5,
-        duration_ms_=duration_ms,
-        seed_=seed,
+        firing_rate_hz=5.0,
+        tau_ms=target_tau_ms,
+        alpha=0.5,
+        duration_ms=duration_ms,
+        seed=seed,
     )
     acf = acf_sttc_fast(
         spikes,
-        n_lags_=n_lags,
-        lag_shift_=lag_shift_ms,
-        sttc_dt_=5.0,
-        signal_length_=duration_ms,
+        n_lags=n_lags,
+        lag_shift=lag_shift_ms,
+        sttc_dt=5.0,
+        duration=duration_ms,
     )
 
-    single_fit = fit_single_exp(acf, start_idx_=1)
+    single_fit = fit_single_exp(acf, start_index=1)
     single_tau_ms = single_fit[2] * lag_shift_ms
 
     lag_times_ms = np.arange(n_lags + 1) * lag_shift_ms
-    multi_fit = fit_multi_exponential(
-        acf,
-        lag_times_=lag_times_ms,
-        start_idx_=1,
-    )
+    multi_fit = fit_multi_exponential(acf, lag_times=lag_times_ms, start_index=1)
 
     assert single_fit[6] == "ok"
     assert multi_fit["log_message"] == "ok"

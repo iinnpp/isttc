@@ -32,11 +32,11 @@ BENCHMARK_SETTINGS = tuple(
 
 def _synthetic_spikes(seed=0, duration_ms=T_MS, fr_hz=3.5, tau_ms=100.0, alpha=0.3):
     return simulate_hawkes_thinning(
-        fr_hz_=fr_hz,
-        tau_ms_=tau_ms,
-        alpha_=alpha,
-        duration_ms_=duration_ms,
-        seed_=seed,
+        firing_rate_hz=fr_hz,
+        tau_ms=tau_ms,
+        alpha=alpha,
+        duration_ms=duration_ms,
+        seed=seed,
     )
 
 
@@ -44,19 +44,19 @@ def _reference_acf(spikes, n_lags=N_LAGS, lag_shift_ms=LAG_SHIFT_MS, dt_ms=DT_MS
     return np.asarray(
         acf_sttc(
             spikes,
-            n_lags,
-            lag_shift_=lag_shift_ms,
-            sttc_dt_=dt_ms,
-            signal_length_=t_ms,
-            verbose_=False,
+            n_lags=n_lags,
+            lag_shift=lag_shift_ms,
+            sttc_dt=dt_ms,
+            duration=t_ms,
+            verbose=False,
         ),
         dtype=np.float32,
     )
 
 
-def _time_call(func, *args):
+def _time_call(func, *args, **kwargs):
     start = time.perf_counter()
-    func(*args)
+    func(*args, **kwargs)
     return time.perf_counter() - start
 
 
@@ -96,7 +96,13 @@ def test_sttc_calculate_p_fast_matches_reference(spikes_a, spikes_b, dt_ms):
 def test_acf_sttc_fast_matches_reference_on_synthetic_hawkes_spike_trains(seed):
     spikes = _synthetic_spikes(seed=seed)
 
-    actual = acf_sttc_fast(spikes, N_LAGS, LAG_SHIFT_MS, DT_MS, T_MS)
+    actual = acf_sttc_fast(
+        spikes,
+        n_lags=N_LAGS,
+        lag_shift=LAG_SHIFT_MS,
+        sttc_dt=DT_MS,
+        duration=T_MS,
+    )
     expected = _reference_acf(spikes)
 
     np.testing.assert_allclose(actual, expected, rtol=0.0, atol=1e-9)
@@ -111,7 +117,13 @@ def test_acf_sttc_fast_matches_reference_on_synthetic_hawkes_spike_trains(seed):
     ],
 )
 def test_acf_sttc_fast_edge_cases_match_reference(spikes, n_lags, lag_shift_ms, dt_ms, t_ms):
-    actual = acf_sttc_fast(spikes, n_lags, lag_shift_ms, dt_ms, t_ms)
+    actual = acf_sttc_fast(
+        spikes,
+        n_lags=n_lags,
+        lag_shift=lag_shift_ms,
+        sttc_dt=dt_ms,
+        duration=t_ms,
+    )
     expected = _reference_acf(spikes, n_lags, lag_shift_ms, dt_ms, t_ms)
 
     np.testing.assert_allclose(actual, expected, rtol=0.0, atol=1e-9)
@@ -126,6 +138,12 @@ def test_acf_sttc_fast_benchmark_across_synthetic_parameter_range():
     speedups = []
     nontrivial_speedups = []
     benchmark_rows = []
+    options = dict(
+        n_lags=BENCHMARK_N_LAGS,
+        lag_shift=LAG_SHIFT_MS,
+        sttc_dt=DT_MS,
+        duration=BENCHMARK_T_MS,
+    )
 
     for seed, (fr_hz, tau_ms, alpha) in enumerate(BENCHMARK_SETTINGS, start=123):
         spikes = _synthetic_spikes(
@@ -137,15 +155,15 @@ def test_acf_sttc_fast_benchmark_across_synthetic_parameter_range():
         )
 
         expected = _reference_acf(spikes, BENCHMARK_N_LAGS, LAG_SHIFT_MS, DT_MS, BENCHMARK_T_MS)
-        actual = acf_sttc_fast(spikes, BENCHMARK_N_LAGS, LAG_SHIFT_MS, DT_MS, BENCHMARK_T_MS)
+        actual = acf_sttc_fast(spikes, **options)
         np.testing.assert_allclose(actual, expected, rtol=0.0, atol=1e-9)
 
         # Warm both paths before measuring.
-        acf_sttc_fast(spikes, BENCHMARK_N_LAGS, LAG_SHIFT_MS, DT_MS, BENCHMARK_T_MS)
+        acf_sttc_fast(spikes, **options)
         _reference_acf(spikes, BENCHMARK_N_LAGS, LAG_SHIFT_MS, DT_MS, BENCHMARK_T_MS)
 
         optimized_times = [
-            _time_call(acf_sttc_fast, spikes, BENCHMARK_N_LAGS, LAG_SHIFT_MS, DT_MS, BENCHMARK_T_MS)
+            _time_call(acf_sttc_fast, spikes, **options)
             for _ in range(3)
         ]
         reference_times = [
