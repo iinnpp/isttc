@@ -34,12 +34,13 @@ pip install -e .
 ### Research configuration
 
 The iSTTC library and the notebooks in [examples/](examples/) work without
-research configuration. The [paper scripts](paper/), [monkey analysis](research/monkey/),
-[research notebooks](notebooks/) and [R scripts](r_scripts/) share a machine-specific
-YAML file. See [research setup](config/README.md) for directory conventions and
-how to run the analyses from this checkout. The guides for [synthetic data](paper/synthetic/README.md),
-[mouse recordings](paper/mice/README.md) and the [abcTau comparison](paper/abctau/README.md)
-link the notebooks to their inputs, tables and plots.
+research configuration. See [research setup](config/README.md) to configure the
+shared YAML file for the analyses, [methods notebook](notebooks/methods_example.ipynb)
+and [R scripts](r_scripts/).
+
+The iSTTC paper guides cover [synthetic data](paper/synthetic/README.md),
+[mouse recordings](paper/mice/README.md) and the [abcTau comparison](paper/abctau/README.md).
+The [monkey fixation study](research/monkey/README.md) is a separate research project.
 
 ### How to run
 

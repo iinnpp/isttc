@@ -38,6 +38,8 @@ Development towards version 2.0.0.
   distinguish trial count from recording duration.
 - Moved the abcTau summary notebook to `paper/abctau/analysis/summarize_abctau_fits.ipynb`
   and kept five earlier experiments and diagnostics in `archive/abctau/`.
+- Collected the separate monkey study in `research/monkey/`, including its
+  analyses, draft notebooks, figures and R scripts.
 - Standardized the single-exponential model parameterization.
 - Updated documentation and publication references.
 - Reorganized automated tests.

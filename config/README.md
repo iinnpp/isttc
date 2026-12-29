@@ -77,5 +77,5 @@ or snapshots. Omit them to use the main directories.
 | `abctau.timing_backup` | `timing` | Initial abcTau timing table in that notebook |
 | `synthetic.test_data`, `synthetic.test_results` | `data`, `results` | Earlier abcTau experiments |
 | `synthetic.analysis_figures` | `figures` | Plots originally stored with analysis results |
-| `monkey.draft_figures` | `figures` | Earlier Figure 2 draft |
-| `monkey.constrained_statistics` | `results` | `tau_constrained_dataset.R` |
+| `monkey.draft_figures` | `figures` | [Monkey population snapshot](../research/monkey/visualization/plot_population_tau_snapshot.ipynb) |
+| `monkey.constrained_statistics` | `results` | [Constrained monkey analysis](../research/monkey/statistics/tau_constrained_dataset.R) |
