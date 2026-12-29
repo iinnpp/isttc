@@ -14,8 +14,10 @@ import warnings
 from typing import Sequence
 
 import numpy as np
-from numpy.typing import ArrayLike
+from numpy.typing import ArrayLike, NDArray
 from scipy.stats import pearsonr, ConstantInputWarning
+
+from .results import TrialACFResult
 
 
 def my_autocorr(signal_, lag_=1, verbose_=False):
@@ -86,7 +88,7 @@ def acf_pearsonr_trial_avg(
     *,
     n_lags: int,
     verbose: bool = False,
-) -> tuple[np.ndarray, np.ndarray]:
+) -> TrialACFResult:
     """
     Trial-averaged autocorrelation using Pearson correlation coefficient (PearsonR).
     If autocorrelation at a specific time lag cannot be calculated, NaN is returned for that lag.
@@ -98,14 +100,8 @@ def acf_pearsonr_trial_avg(
     :param verbose: bool, default False,
         If True, prints diagnostic information. If False, runs silently.
 
-    :return:
-        acf_matrix : ndarray of shape (n_lags, n_lags),
-            Upper triangular matrix (excluding the diagonal) containing pairwise Pearson correlation
-            coefficients between time bins across trials. Diagonal is set to 1. NaNs indicate undefined correlations.
-        acf_average : ndarray of shape (n_lags,),
-            Trial-averaged autocorrelation function across time lags. Each entry `k` corresponds to the
-            average Pearson correlation at lag `k`, computed from the `k`-th diagonal of `acf_matrix`.
-            NaNs indicate that a mean could not be computed (e.g. due to insufficient valid values).
+    :return: TrialACFResult with the pairwise Pearson correlation matrix
+        and the average at each lag. Undefined correlations are NaN.
     """
     time_series_a = binned_trials[:, :n_lags]
     n_bins = time_series_a.shape[1]
@@ -135,7 +131,7 @@ def acf_pearsonr_trial_avg(
                 print('ERROR: ACF average (mean) can not be calculated for lag={}'.format(i), e)
                 acf_average[i] = np.nan
 
-    return acf_matrix, acf_average
+    return TrialACFResult(matrix=acf_matrix, average=acf_average)
 
 
 def sttc_calculate_t(spiketrain_, n_spikes_, dt_, t_start_, t_stop_, verbose_=True):
@@ -359,7 +355,7 @@ def acf_sttc(
     sttc_dt: float,
     duration: float,
     verbose: bool = False,
-) -> list[float]:
+) -> NDArray[np.float64]:
     """
     Computes an autocorrelation function (ACF) using the Spike Time Tiling Coefficient (STTC).
 
@@ -380,12 +376,7 @@ def acf_sttc(
     :param verbose: bool, default False,
         If True, prints intermediate diagnostic information.
 
-    :return:
-        acf_l : list of float,
-            List of STTC values representing the autocorrelation function across time lags.
-            - The first value corresponds to the STTC of the signal with itself (no shift).
-            - Subsequent values correspond to STTCs at increasing lag shifts, where parts of the spike train
-              are shifted and compared with their temporally aligned counterparts.
+    :return: One-dimensional float64 array of STTC values starting at lag zero.
     """
     # Determine the shift values for the autocorrelation calculation
     if lag_shift * n_lags == duration:
@@ -411,7 +402,7 @@ def acf_sttc(
                      verbose_=verbose)
         acf_l.append(isttc)
 
-    return acf_l
+    return np.asarray(acf_l, dtype=np.float64)
 
 
 def sttc_calculate_t_fast(spiketrain_, n_spikes_, dt_, t_start_, t_stop_, verbose_=False):
@@ -468,12 +459,14 @@ def acf_sttc_fast(
     sttc_dt: float,
     duration: float,
     verbose: bool = False,
-) -> np.ndarray:
+) -> NDArray[np.float32]:
     """
     Fast autocorrelation using STTC.
 
     Uses np.searchsorted for the P term. Use the same time unit for
     spike_times, lag_shift, sttc_dt and duration.
+
+    :return: One-dimensional float32 array of STTC values starting at lag zero.
     """
     spikes = np.asarray(spike_times, dtype=np.float64)
     acf = np.full(n_lags + 1, np.nan, dtype=np.float32)
@@ -516,7 +509,7 @@ def acf_sttc_trial_concat(
     trial_duration: int,
     trial_spacing: int,
     verbose: bool = True,
-) -> list[float]:
+) -> NDArray[np.float64]:
     """
     Compute STTC across concatenated trials after shifting within each trial.
 
@@ -532,7 +525,7 @@ def acf_sttc_trial_concat(
     :param trial_duration: int, len of a trial (in time points). All trials have the same length.
     :param trial_spacing: Time between consecutive trial starts after concatenation.
     :param verbose: bool, default True, diagnostic printout if True, silent otherwise
-    :return: List of autocorrelation values starting at lag zero.
+    :return: One-dimensional float64 array of STTC values starting at lag zero.
     """
 
     def concatenate_trials_with_padding(spike_train_l, padding_len):
@@ -589,7 +582,7 @@ def acf_sttc_trial_concat(
                               t_a_=time_prop_sum_shift_1, t_b_=time_prop_sum_shift_2, verbose_=verbose)
         acf_l.append(isttc)
 
-    return acf_l
+    return np.asarray(acf_l, dtype=np.float64)
 
 
 def get_lag_arrays(spike_train_l_: list, lag_1_idx_: int, lag_2_idx_: int, lag_shift_: int, zero_padding_len_: int):
@@ -637,7 +630,7 @@ def acf_sttc_trial_avg(
     sttc_dt: int,
     trial_spacing: int,
     verbose: bool = True,
-) -> tuple[np.ndarray, np.ndarray]:
+) -> TrialACFResult:
     """
     Compute trial-averaged STTC across the first n_lags bins of each trial.
 
@@ -651,7 +644,7 @@ def acf_sttc_trial_avg(
     :param sttc_dt: int, dt parameter for STTC calculation
     :param trial_spacing: Time between consecutive trial starts in the pooled bins.
     :param verbose: bool, default True, diagnostic printout if True, silent otherwise
-    :return: 2d autocorrelation matrix n_lags x n_lags, 1d array, autocorrelation function.
+    :return: TrialACFResult with the pairwise STTC matrix and the average at each lag.
     """
     def extract_lag(spike_train: np.ndarray, lag_idx: int, lag_shift: int) -> np.ndarray:
         """Extract spikes corresponding to a specific lag."""
@@ -694,4 +687,4 @@ def acf_sttc_trial_avg(
     for i in range(n_lags):
         acf_average[i] = np.nanmean(np.diag(acf_matrix, k=i))
 
-    return acf_matrix, acf_average
+    return TrialACFResult(matrix=acf_matrix, average=acf_average)

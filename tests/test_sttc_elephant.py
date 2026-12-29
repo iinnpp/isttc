@@ -115,16 +115,13 @@ def test_sttc_matches_elephant_for_adjacent_synthetic_spike_trains(synthetic_spi
 
 def test_acf_sttc_matches_elephant_for_synthetic_spike_trains(synthetic_spike_trains):
     for spikes in synthetic_spike_trains:
-        actual = np.asarray(
-            acf_sttc(
-                spikes,
-                n_lags=N_LAGS,
-                lag_shift=ACF_LAG_MS,
-                sttc_dt=ACF_STTC_DT_MS,
-                duration=TRAIN_LEN_MS,
-                verbose=False,
-            ),
-            dtype=np.float64,
+        actual = acf_sttc(
+            spikes,
+            n_lags=N_LAGS,
+            lag_shift=ACF_LAG_MS,
+            sttc_dt=ACF_STTC_DT_MS,
+            duration=TRAIN_LEN_MS,
+            verbose=False,
         )
         expected = _elephant_acf_sttc(
             spikes,

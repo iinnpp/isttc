@@ -86,6 +86,29 @@ Both spike trains yield counts of `[2, 1]`. Binning drops a partial final bin
 and includes the right edge of the last complete bin. For trial-based STTC,
 `trial_spacing` is the offset between consecutive trial starts.
 
+#### Autocorrelation results
+
+`acf_sttc` and `acf_sttc_trial_concat` return one-dimensional NumPy arrays
+with dtype `float64`. The fast implementation returns a `float32` array.
+Each array starts at lag zero.
+
+`acf_pearsonr_trial_avg` and `acf_sttc_trial_avg` return an
+`isttc.acfunc.TrialACFResult` named tuple. Its `matrix` holds correlations
+between time bins across trials. Its `average` holds the mean of each upper
+diagonal, starting with the main diagonal and ignoring NaNs.
+
+```python
+import numpy as np
+from isttc.acfunc import acf_pearsonr_trial_avg
+
+counts = np.array([[0, 0, 2], [1, 1, 1], [2, 2, 0]])
+result = acf_pearsonr_trial_avg(counts, n_lags=3)
+
+result.matrix.shape  # (3, 3)
+result.average       # array([1., 0., -1.])
+matrix, average = result  # Unpacking still works.
+```
+
 #### `acf_sttc()`
 
 Computes an **autocorrelation function (ACF)** for a spike train using the modified version of **Spike Time Tiling Coefficient (STTC)** ([Cutts and Eglen 2014][isttc]). This method quantifies temporal dependencies while remaining robust to firing rate variability and sparse spiking.  
@@ -97,7 +120,7 @@ def acf_sttc(spike_times, *, n_lags, lag_shift, sttc_dt, duration, verbose=False
 ```
 [go to implementation][acf_sttc]
 
-[acf_sttc]:src/isttc/_core/autocorrelation.py#L354
+[acf_sttc]:src/isttc/_core/autocorrelation.py#L350
 
 #### `acf_sttc_fast()`
 
@@ -125,7 +148,7 @@ python benchmarks/benchmark_acf_sttc_fast.py --num-settings 1000 --repeats 1
 
 [go to implementation][acf_sttc_fast]
 
-[acf_sttc_fast]:src/isttc/_core/autocorrelation.py#L463
+[acf_sttc_fast]:src/isttc/_core/autocorrelation.py#L454
 
 #### `acf_sttc_trial_concat()`
 
@@ -139,4 +162,4 @@ def acf_sttc_trial_concat(
 
 [go to implementation][acf_sttc_trial_concat]
 
-[acf_sttc_trial_concat]:src/isttc/_core/autocorrelation.py#L510
+[acf_sttc_trial_concat]:src/isttc/_core/autocorrelation.py#L503

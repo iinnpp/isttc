@@ -21,9 +21,14 @@ Development towards version 2.0.0.
 - Automated tests for autocorrelation computation, exponential fitting
   and agreement with the Elephant STTC implementation.
 - Shared YAML configuration for research paths in Python and R.
+- `isttc.acfunc.TrialACFResult` gives named access to `matrix` and `average`
+  from both trial-averaged ACF estimators. Existing two-value unpacking works.
 
 ### Changed
 
+- `acf_sttc` and `acf_sttc_trial_concat` now return one-dimensional NumPy
+  `float64` arrays. Call `.tolist()` if you need a Python list.
+  `acf_sttc_fast` retains its `float32` output.
 - Moved numerical implementations from `isttc.scripts` to `isttc._core`.
 - **Breaking API change.** Removed trailing underscores from public parameter
   names and made settings keyword-only. The first data argument can still
