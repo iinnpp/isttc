@@ -6,9 +6,10 @@ import time
 from statsmodels.tsa.stattools import acf
 
 from isttc.acfunc import acf_pearsonr_trial_avg, acf_sttc_trial_avg, acf_sttc_trial_concat, acf_sttc
+from isttc.spike_utils import bin_spike_train
 from isttc.tau import fit_single_exp, func_single_exp
 from config.load_config import folder
-from isttc.spike_utils import bin_spike_train
+from paper._shared.fit_records import single_exp_record
 
 # ========== Parameters ==========
 # ACF calculation params
@@ -74,11 +75,7 @@ if __name__ == "__main__":
             fit = fit_single_exp(acf_vals, start_index=1, model=func_single_exp)
             elapsed_fit = time.perf_counter() - start
             acf_results[idx] = {
-                'taus': {
-                    'tau': fit[2], 'tau_lower': fit[3][0], 'tau_upper': fit[3][1],
-                    'fit_r_squared': fit[4], 'explained_var': fit[5],
-                    'popt': fit[0], 'pcov': fit[1], 'log_message': fit[6]
-                },
+                'taus': single_exp_record(fit),
                 'acf': acf_vals,
                 'elapsed_time_acf': acf_elapsed_time_l[idx],
                 'elapsed_time_tau_fit': elapsed_fit
@@ -128,11 +125,7 @@ if __name__ == "__main__":
             fit = fit_single_exp(acf_vals, start_index=1, model=func_single_exp)
             elapsed_fit = time.perf_counter() - start
             isttc_results[idx] = {
-                'taus': {
-                    'tau': fit[2], 'tau_lower': fit[3][0], 'tau_upper': fit[3][1],
-                    'fit_r_squared': fit[4], 'explained_var': fit[5],
-                    'popt': fit[0], 'pcov': fit[1], 'log_message': fit[6]
-                },
+                'taus': single_exp_record(fit),
                 'acf': acf_vals,
                 'elapsed_time_acf': acf_elapsed_time_l[idx],
                 'elapsed_time_tau_fit': elapsed_fit
@@ -182,11 +175,7 @@ if __name__ == "__main__":
                 elapsed_fit = time.perf_counter() - start
                 elapsed_fit_l.append(elapsed_fit)
 
-                pearsonr_taus_l.append({
-                    'tau': fit[2], 'tau_lower': fit[3][0], 'tau_upper': fit[3][1],
-                    'fit_r_squared': fit[4], 'explained_var': fit[5],
-                    'popt': fit[0], 'pcov': fit[1], 'log_message': fit[6]
-                })
+                pearsonr_taus_l.append(single_exp_record(fit))
                 pearsonr_acf_l.append(acf_avg)
                 pearsonr_acf_matrix_l.append(acf_matrix)
             pearsonr_results[k] = {'taus': pearsonr_taus_l,
@@ -228,11 +217,7 @@ if __name__ == "__main__":
                                                          trial_spacing=int(150 * (fs / 1000)), # 150 ms is default
                                                          verbose=False)
                 fit = fit_single_exp(acf_avg, start_index=1, model=func_single_exp)
-                isttc_avg_taus_l.append({
-                    'tau': fit[2], 'tau_lower': fit[3][0], 'tau_upper': fit[3][1],
-                    'fit_r_squared': fit[4], 'explained_var': fit[5],
-                    'popt': fit[0], 'pcov': fit[1], 'log_message': fit[6]
-                })
+                isttc_avg_taus_l.append(single_exp_record(fit))
                 isttc_avg_acf_l.append(acf_avg)
                 isttc_avg_acf_matrix_l.append(acf_matrix)
             isttc_avg_results[k] = {'taus': isttc_avg_taus_l,
@@ -283,11 +268,7 @@ if __name__ == "__main__":
                 elapsed_fit = time.perf_counter() - start
                 elapsed_fit_l.append(elapsed_fit)
 
-                isttc_concat_taus_l.append({
-                    'tau': fit[2], 'tau_lower': fit[3][0], 'tau_upper': fit[3][1],
-                    'fit_r_squared': fit[4], 'explained_var': fit[5],
-                    'popt': fit[0], 'pcov': fit[1], 'log_message': fit[6]
-                })
+                isttc_concat_taus_l.append(single_exp_record(fit))
                 isttc_concat_acf_l.append(acf_concat)
             isttc_concat_results[k] = {'taus': isttc_concat_taus_l,
                                        'acf': isttc_concat_acf_l,

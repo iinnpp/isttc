@@ -1,4 +1,5 @@
 import numpy as np
+from scipy import stats
 
 from isttc._core import fitting
 from isttc.acfunc import acf_sttc_fast
@@ -10,30 +11,18 @@ def test_fit_single_exp_ci_uses_only_fitted_observations(monkeypatch):
     ydata = np.linspace(1.0, 0.1, 11)
     popt = np.array([1.0, 2.0, 0.0])
     pcov = np.eye(3)
-    captured = {}
 
     def fake_curve_fit(*args, **kwargs):
         return popt, pcov
 
-    def fake_student_t_tau_ci(tau, covariance, n_observations, n_params):
-        captured.update(
-            tau=tau,
-            covariance=covariance,
-            n_observations=n_observations,
-            n_params=n_params,
-        )
-        return 1.0, 3.0
-
     monkeypatch.setattr(fitting, "curve_fit", fake_curve_fit)
-    monkeypatch.setattr(fitting, "_student_t_tau_ci", fake_student_t_tau_ci)
-
     fit = fit_single_exp(ydata, start_index=1)
 
-    assert captured["n_observations"] == 10
-    assert captured["n_params"] == 3
-    assert captured["tau"] == popt[fitting.TAU_PARAM_INDEX]
-    np.testing.assert_array_equal(captured["covariance"], pcov)
-    assert fit[3] == (1.0, 3.0)
+    assert fit.n_observations == 10
+    expected_margin = stats.t.ppf(0.975, df=10 - 3)
+    np.testing.assert_allclose(
+        [fit.tau_ci.lower, fit.tau_ci.upper], [2 - expected_margin, 2 + expected_margin]
+    )
 
 
 def test_func_multi_exp_sums_all_components():
@@ -51,12 +40,12 @@ def test_one_component_multi_exp_is_nested_with_single_exp():
     single_fit = fit_single_exp(acf, start_index=1)
     multi_fit = fit_multi_exponential(acf, lag_times=lag_steps, start_index=1, max_components=1)
 
-    single_amplitude, single_tau, single_scaled_offset = single_fit[0]
-    np.testing.assert_allclose(multi_fit["coefficients"], [single_amplitude], rtol=1e-6)
-    np.testing.assert_allclose(multi_fit["taus"], [single_tau], rtol=1e-6)
+    parameters = single_fit.parameters
+    np.testing.assert_allclose(multi_fit["coefficients"], [parameters.amplitude], rtol=1e-6)
+    np.testing.assert_allclose(multi_fit["taus"], [single_fit.tau], rtol=1e-6)
     np.testing.assert_allclose(
         multi_fit["baseline"],
-        single_amplitude * single_scaled_offset,
+        parameters.amplitude * parameters.offset,
         rtol=1e-6,
     )
     assert multi_fit["candidate_fits"][0]["n_params"] == 3
@@ -150,12 +139,12 @@ def _recover_hawkes_timescale(target_tau_ms, seed):
     )
 
     single_fit = fit_single_exp(acf, start_index=1)
-    single_tau_ms = single_fit[2] * lag_shift_ms
+    single_tau_ms = single_fit.tau * lag_shift_ms
 
     lag_times_ms = np.arange(n_lags + 1) * lag_shift_ms
     multi_fit = fit_multi_exponential(acf, lag_times=lag_times_ms, start_index=1)
 
-    assert single_fit[6] == "ok"
+    assert single_fit.success
     assert multi_fit["log_message"] == "ok"
     return single_tau_ms, multi_fit["tau_eff"], multi_fit["n_components"]
 

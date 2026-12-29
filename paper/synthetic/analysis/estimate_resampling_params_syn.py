@@ -5,6 +5,7 @@ from isttc.acfunc import acf_pearsonr_trial_avg, acf_sttc_trial_avg, acf_sttc_tr
 from isttc.tau import fit_single_exp, func_single_exp
 from isttc.spike_utils import get_trials, bin_trials
 from config.load_config import folder
+from paper._shared.fit_records import single_exp_record
 
 
 # ========== Parameters ==========
@@ -71,11 +72,7 @@ if __name__ == "__main__":
                         verbose=False,
                     )
                     fit = fit_single_exp(acf_average, start_index=1, model=func_single_exp)
-                    pearsonr_avg_taus_l.append({
-                        'tau': fit[2], 'tau_lower': fit[3][0], 'tau_upper': fit[3][1],
-                        'fit_r_squared': fit[4], 'explained_var': fit[5],
-                        'popt': fit[0], 'pcov': fit[1], 'log_message': fit[6]
-                    })
+                    pearsonr_avg_taus_l.append(single_exp_record(fit))
                     # isttc avg
                     _, sttc_acf_average = acf_sttc_trial_avg(
                         spikes_trials,
@@ -86,11 +83,7 @@ if __name__ == "__main__":
                         verbose=False,
                     )
                     fit = fit_single_exp(sttc_acf_average, start_index=1, model=func_single_exp)
-                    sttc_avg_taus_l.append({
-                        'tau': fit[2], 'tau_lower': fit[3][0], 'tau_upper': fit[3][1],
-                        'fit_r_squared': fit[4], 'explained_var': fit[5],
-                        'popt': fit[0], 'pcov': fit[1], 'log_message': fit[6]
-                    })
+                    sttc_avg_taus_l.append(single_exp_record(fit))
                     # isttc concat
                     acf_concat = acf_sttc_trial_concat(
                         spikes_trials,
@@ -102,11 +95,7 @@ if __name__ == "__main__":
                         verbose=False,
                     )
                     fit = fit_single_exp(acf_concat, start_index=1, model=func_single_exp)
-                    sttc_concat_taus_l.append({
-                        'tau': fit[2], 'tau_lower': fit[3][0], 'tau_upper': fit[3][1],
-                        'fit_r_squared': fit[4], 'explained_var': fit[5],
-                        'popt': fit[0], 'pcov': fit[1], 'log_message': fit[6]
-                    })
+                    sttc_concat_taus_l.append(single_exp_record(fit))
 
                 pearsonr_avg_iteration_taus_dict[m_iteration] = pearsonr_avg_taus_l
                 sttc_avg_iteration_taus_dict[m_iteration] = sttc_avg_taus_l

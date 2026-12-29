@@ -109,6 +109,42 @@ result.average       # array([1., 0., -1.])
 matrix, average = result  # Unpacking still works.
 ```
 
+#### Single-exponential fit results
+
+`fit_single_exp` and `fit_single_exp_2d` return a frozen
+`isttc.tau.SingleExpFitResult`. Use named fields in place of the old
+seven-value tuple.
+
+```python
+import numpy as np
+from isttc.tau import fit_single_exp, func_single_exp
+
+lags = np.arange(60)
+acf = func_single_exp(lags, 0.4, 10.0, 0.075)
+fit = fit_single_exp(acf, start_index=1)
+
+if fit.success:
+    print(fit.tau, fit.tau_ci.lower, fit.tau_ci.upper)
+    print(fit.r_squared, fit.explained_variance)
+    fitted_acf = func_single_exp(lags, *fit.parameters)
+else:
+    print(fit.status, fit.message)
+```
+
+- `fit.parameters` is a `SingleExpParameters` named tuple with `amplitude`,
+  `tau` and `offset` in model order. The default model's additive baseline
+  is `amplitude * offset`. For a custom model, use that model's own offset
+  convention when reconstructing the curve. The read-only covariance matrix
+  follows the same parameter order.
+- `fit.tau` and the limits of `fit.tau_ci` are in lag steps. The
+  `ConfidenceInterval` records the two-sided level (0.95) and method
+  (`student_t` for one curve, `normal` for stacked curves).
+  `fit.n_observations` counts all values from `start_index` onward across
+  the fitted rows.
+- `fit.success` means the fit completed. Apply any scientific quality
+  criteria separately. On a handled fitting failure, `fit.status` is
+  `FitStatus.FAILED` and the estimates, covariance and interval bounds are NaN.
+
 #### `acf_sttc()`
 
 Computes an **autocorrelation function (ACF)** for a spike train using the modified version of **Spike Time Tiling Coefficient (STTC)** ([Cutts and Eglen 2014][isttc]). This method quantifies temporal dependencies while remaining robust to firing rate variability and sparse spiking.  

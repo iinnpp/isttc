@@ -1,7 +1,7 @@
 """Estimate intrinsic timescale (tau) from autocorrelation functions."""
 
 import warnings
-from typing import Callable, Optional
+from typing import Callable, Literal, Optional
 
 import numpy as np
 from numpy.typing import ArrayLike
@@ -9,12 +9,15 @@ from scipy import stats
 from scipy.optimize import curve_fit, OptimizeWarning
 from sklearn.metrics import explained_variance_score, r2_score
 
+from .results import ConfidenceInterval, FitStatus, SingleExpFitResult, SingleExpParameters
+
 
 ExpModel = Callable[[np.ndarray, float, float, float], np.ndarray]
+IntervalMethod = Literal["student_t", "normal"]
 
 MAX_FIT_EVALUATIONS = 1_000_000_000
 TAU_PARAM_INDEX = 1
-CONFIDENCE_LEVEL = 0.975
+CONFIDENCE_LEVEL = 0.95
 BOUNDED_TAU_PARAMS = ([0, 0, -np.inf], [np.inf, np.inf, np.inf])
 
 
@@ -54,10 +57,6 @@ def func_multi_exp(x, *params):
     )
 
 
-def _nan_ci():
-    return np.nan, np.nan
-
-
 def _format_fit_error(error):
     print(f'{type(error).__name__}: {error}')
     if isinstance(error, ValueError):
@@ -65,21 +64,26 @@ def _format_fit_error(error):
     return type(error).__name__
 
 
-def _student_t_tau_ci(tau, covariance, n_observations, n_params):
-    dof = max(n_observations - n_params, 1)
-    t_score = stats.t.ppf(CONFIDENCE_LEVEL, dof)
-    tau_std_err = np.sqrt(covariance[TAU_PARAM_INDEX, TAU_PARAM_INDEX])
-    return tau - t_score * tau_std_err, tau + t_score * tau_std_err
+def _tau_interval(
+    parameters: SingleExpParameters,
+    covariance: np.ndarray,
+    n_observations: int,
+    method: IntervalMethod,
+) -> ConfidenceInterval:
+    quantile = (1 + CONFIDENCE_LEVEL) / 2
+    if method == "student_t":
+        dof = max(n_observations - len(parameters), 1)
+        critical_value = stats.t.ppf(quantile, dof)
+    else:
+        critical_value = stats.norm.ppf(quantile)
 
-
-def _normal_tau_ci(tau, covariance):
-    tau_variance = covariance[TAU_PARAM_INDEX, TAU_PARAM_INDEX]
-    if np.isnan(tau_variance):
-        return _nan_ci(), np.nan
-
-    tau_std_err = np.sqrt(tau_variance)
-    z_score = stats.norm.ppf(CONFIDENCE_LEVEL)
-    return (tau - z_score * tau_std_err, tau + z_score * tau_std_err), tau_variance
+    margin = critical_value * np.sqrt(covariance[TAU_PARAM_INDEX, TAU_PARAM_INDEX])
+    return ConfidenceInterval(
+        lower=float(parameters.tau - margin),
+        upper=float(parameters.tau + margin),
+        level=CONFIDENCE_LEVEL,
+        method=method,
+    )
 
 
 def _fit_quality(y_true, y_pred):
@@ -334,48 +338,69 @@ def fit_multi_exponential(
     }
 
 
+def _fit_single_exp(
+    x: np.ndarray,
+    y: ArrayLike,
+    model: ExpModel,
+    *,
+    ci_method: IntervalMethod,
+    bounds: tuple[ArrayLike, ArrayLike],
+) -> SingleExpFitResult:
+    """Fit the prepared observations using the caller's bounds and CI method."""
+    n_observations = len(y)
+    with warnings.catch_warnings():
+        warnings.filterwarnings("error")
+        try:
+            popt, pcov = curve_fit(model, x, y, maxfev=MAX_FIT_EVALUATIONS, bounds=bounds)
+            parameters = SingleExpParameters(*map(float, popt))
+            tau_ci = _tau_interval(parameters, pcov, n_observations, ci_method)
+            r_squared, explained_variance = _fit_quality(y, model(x, *popt))
+        except (RuntimeError, OptimizeWarning, RuntimeWarning, ValueError) as error:
+            return SingleExpFitResult(
+                parameters=SingleExpParameters(np.nan, np.nan, np.nan),
+                covariance=np.full((3, 3), np.nan),
+                tau_ci=ConfidenceInterval(np.nan, np.nan, CONFIDENCE_LEVEL, ci_method),
+                r_squared=np.nan,
+                explained_variance=np.nan,
+                n_observations=n_observations,
+                status=FitStatus.FAILED,
+                message=_format_fit_error(error),
+            )
+
+    return SingleExpFitResult(
+        parameters=parameters,
+        covariance=pcov,
+        tau_ci=tau_ci,
+        r_squared=float(r_squared),
+        explained_variance=float(explained_variance),
+        n_observations=n_observations,
+        status=FitStatus.SUCCESS,
+    )
+
+
 def fit_single_exp(
     acf: ArrayLike,
     *,
     start_index: int = 1,
     model: ExpModel = func_single_exp,
-):
+) -> SingleExpFitResult:
     """Fit an exponential function to one ACF using non-linear least squares.
 
-    Confidence interval is estimated using Student's t-distribution.
+    The 95% confidence interval uses Student's t-distribution. The timescale
+    and interval limits are in lag steps.
 
     :param acf: 1D array, dependent data to fit
     :param start_index: int, index to start fitting from (default: 1)
-    :param model: function, the exponential function to fit
-    :return: fit_popt, fit_pcov, tau, tau_CI, fit_r_squared, explained_var, log_message
+    :param model: Exponential model with parameters (amplitude, tau, offset).
+    :return: SingleExpFitResult with one observation per included lag.
     """
-    t = np.arange(len(acf))
-    x_fit = t[start_index:]
-    y_fit = acf[start_index:]
-
-    with warnings.catch_warnings():
-        warnings.filterwarnings('error')
-        try:
-            popt, pcov = curve_fit(
-                model,
-                x_fit,
-                y_fit,
-                maxfev=MAX_FIT_EVALUATIONS,
-                bounds=BOUNDED_TAU_PARAMS,
-            )
-            fit_popt = popt
-            fit_pcov = pcov
-            tau = fit_popt[TAU_PARAM_INDEX]
-            tau_ci = _student_t_tau_ci(tau, fit_pcov, len(y_fit), len(fit_popt))
-            y_pred = model(x_fit, *popt)
-            fit_r_squared, explained_var = _fit_quality(y_fit, y_pred)
-            log_message = "ok"
-        except (RuntimeError, OptimizeWarning, RuntimeWarning, ValueError) as error:
-            fit_popt = fit_pcov = tau = fit_r_squared = explained_var = np.nan
-            tau_ci = _nan_ci()
-            log_message = _format_fit_error(error)
-
-    return fit_popt, fit_pcov, tau, tau_ci, fit_r_squared, explained_var, log_message
+    return _fit_single_exp(
+        np.arange(len(acf))[start_index:],
+        acf[start_index:],
+        model,
+        ci_method="student_t",
+        bounds=BOUNDED_TAU_PARAMS,
+    )
 
 
 def fit_single_exp_2d(
@@ -383,34 +408,25 @@ def fit_single_exp_2d(
     *,
     start_index: int = 1,
     model: ExpModel = func_single_exp,
-):
+) -> SingleExpFitResult:
     """Fit an exponential function to stacked trial ACF values.
 
-    Confidence interval is estimated using normal distribution.
+    The 95% confidence interval uses the normal distribution. The timescale
+    and interval limits are in lag steps.
 
     :param model: Exponential model with parameters (amplitude, tau, offset).
     :param acfs: 2D array, one ACF per row with lags along columns
     :param start_index: int, index to start fitting from
-    :return: fit_popt, fit_pcov, tau, tau_ci, fit_r_squared, explained_var, log_message
+    :return: SingleExpFitResult counting the included observations across all rows.
     """
     t = np.arange(start_index, acfs.shape[1])
     acf_1d = np.hstack(acfs[:, start_index:])
     t_1d = np.tile(t, reps=acfs.shape[0])
 
-    with warnings.catch_warnings():
-        warnings.filterwarnings('error')
-        try:
-            popt, pcov = curve_fit(model, t_1d, acf_1d, maxfev=MAX_FIT_EVALUATIONS)
-            fit_popt = popt
-            fit_pcov = pcov
-            tau = fit_popt[TAU_PARAM_INDEX]
-            tau_ci, tau_variance = _normal_tau_ci(tau, fit_pcov)
-            y_pred = model(t_1d, *popt)
-            fit_r_squared, fit_explained_var = _fit_quality(acf_1d, y_pred)
-            log_message = 'ok'
-        except (RuntimeError, OptimizeWarning, RuntimeWarning, ValueError) as error:
-            fit_popt = fit_pcov = tau = tau_variance = fit_r_squared = fit_explained_var = np.nan
-            tau_ci = _nan_ci()
-            log_message = _format_fit_error(error)
-
-    return fit_popt, fit_pcov, tau, tau_ci, fit_r_squared, fit_explained_var, log_message
+    return _fit_single_exp(
+        t_1d,
+        acf_1d,
+        model,
+        ci_method="normal",
+        bounds=(-np.inf, np.inf),
+    )

@@ -26,6 +26,12 @@ Development towards version 2.0.0.
 
 ### Changed
 
+- **Breaking API change.** `fit_single_exp` and `fit_single_exp_2d` return a
+  frozen `SingleExpFitResult` in place of the seven-value tuple. Access the
+  estimate with `fit.tau`, the interval with `fit.tau_ci` and the outcome
+  with `fit.success`. Both fitters report the number of fitted observations,
+  preserve their respective confidence interval methods and provide a
+  read-only covariance matrix. Paper analyses retain their saved record format.
 - `acf_sttc` and `acf_sttc_trial_concat` now return one-dimensional NumPy
   `float64` arrays. Call `.tolist()` if you need a Python list.
   `acf_sttc_fast` retains its `float32` output.

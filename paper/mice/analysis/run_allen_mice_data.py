@@ -10,6 +10,7 @@ from isttc.acfunc import acf_sttc, acf_pearsonr_trial_avg, acf_sttc_trial_avg, a
 from isttc.tau import fit_single_exp, func_single_exp
 from isttc.spike_utils import bin_spike_train
 from config.load_config import folder
+from paper._shared.fit_records import single_exp_record
 
 
 def write_sua_csv(csv_file_name_, sua_list_original_, sua_list_new_, verbose_=False):
@@ -217,19 +218,12 @@ if __name__ == "__main__":
                         n_lags=n_lags,
                         verbose=False,
                     )
-                    fit_popt, fit_pcov, tau, tau_ci, fit_r_squared, explained_var, log_message = fit_single_exp(
+                    fit = fit_single_exp(
                         pearsonr_acf_average,
                         start_index=1,
                         model=func_single_exp,
                     )
-                    pearson_avg_l.append({'tau':tau,
-                                          'tau_lower':tau_ci[0],
-                                          'tau_upper':tau_ci[1],
-                                          'fit_r_squared': fit_r_squared,
-                                          'explained_var': explained_var,
-                                          'popt': fit_popt,
-                                          'pcov': fit_pcov,
-                                          'log_message': log_message})
+                    pearson_avg_l.append(single_exp_record(fit))
                     pearson_avg_acf_l.append(pearsonr_acf_average)
                     pearson_avg_acf_matrix_l.append(pearsonr_acf_matrix)
 
@@ -261,19 +255,12 @@ if __name__ == "__main__":
                         trial_spacing=int(150 * (fs / 1000)),
                         verbose=False,
                     )
-                    fit_popt, fit_pcov, tau, tau_ci, fit_r_squared, explained_var, log_message = fit_single_exp(
+                    fit = fit_single_exp(
                         sttc_acf_average,
                         start_index=1,
                         model=func_single_exp,
                     )
-                    sttc_avg_l.append({'tau':tau,
-                                          'tau_lower':tau_ci[0],
-                                          'tau_upper':tau_ci[1],
-                                          'fit_r_squared': fit_r_squared,
-                                          'explained_var': explained_var,
-                                          'popt': fit_popt,
-                                          'pcov': fit_pcov,
-                                          'log_message': log_message})
+                    sttc_avg_l.append(single_exp_record(fit))
                     sttc_avg_acf_l.append(sttc_acf_average)
                     sttc_avg_acf_matrix_l.append(sttc_acf_matrix)
 
@@ -306,19 +293,12 @@ if __name__ == "__main__":
                         trial_spacing=int(3000 * (fs / 1000)),
                         verbose=False,
                     )
-                    fit_popt, fit_pcov, tau, tau_ci, fit_r_squared, explained_var, log_message = fit_single_exp(
+                    fit = fit_single_exp(
                         acf_concat,
                         start_index=1,
                         model=func_single_exp,
                     )
-                    sttc_concat_l.append({'tau':tau,
-                                          'tau_lower':tau_ci[0],
-                                          'tau_upper':tau_ci[1],
-                                          'fit_r_squared': fit_r_squared,
-                                          'explained_var': explained_var,
-                                          'popt': fit_popt,
-                                          'pcov': fit_pcov,
-                                          'log_message': log_message})
+                    sttc_concat_l.append(single_exp_record(fit))
                     sttc_concat_acf_l.append(acf_concat)
 
                 sttc_trial_concat_dict[k] = {'taus': sttc_concat_l,
