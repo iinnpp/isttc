@@ -145,6 +145,51 @@ else:
   criteria separately. On a handled fitting failure, `fit.status` is
   `FitStatus.FAILED` and the estimates, covariance and interval bounds are NaN.
 
+#### Multi-exponential fit results
+
+`fit_multi_exponential` returns a frozen `isttc.tau.MultiExpFitResult`.
+It fits one candidate per component count and selects the eligible candidate
+with the lowest Bayesian information criterion (BIC).
+
+```python
+import numpy as np
+from isttc.tau import fit_multi_exponential
+
+lags_ms = np.arange(0.0, 505.0, 5.0)
+acf = 0.7 * np.exp(-lags_ms / 25) + 0.3 * np.exp(-lags_ms / 180) + 0.04
+fit = fit_multi_exponential(acf, lag_times=lags_ms, max_components=2)
+
+if fit.success:
+    print(fit.tau_eff, fit.taus, fit.amplitudes, fit.baseline)
+    print(fit.config.min_tau, fit.config.max_tau)
+    fitted_acf = fit.predict()                 # At the observations used in fitting
+    residuals = fit.residuals                  # fit.data.acf - fitted_acf
+    smooth_curve = fit.predict(np.linspace(0, 500, 1000))
+
+for candidate in fit.candidates:
+    print(candidate.n_components, candidate.status, candidate.bic)
+    if candidate.success:
+        curve = candidate.predict(lags_ms)     # Also works for excluded models
+```
+
+- `fit.config` records the fitting settings, including the resolved tau
+  bounds. All timescales use the units of `lag_times`, or lag steps if omitted.
+- `fit.parameters.components` pairs each `amplitude` with its `tau`, ordered
+  by increasing tau. The read-only covariance matrix follows
+  `fit.parameters.as_tuple()` order, with the additive baseline last.
+  `fit.component_fractions` and the amplitude-weighted mean `fit.tau_eff`
+  exclude the baseline.
+- `candidate.success` means optimization succeeded. A component below
+  `min_component_fraction` makes the candidate ineligible for selection.
+  `fit.selected` references the winning candidate. If none qualify,
+  `fit.success` is false, `fit.selected` is `None` and `fit.tau_eff` is NaN.
+  Inspect each candidate's `status` and `message` to see why.
+- By default, `fit.data.lag_times` and `fit.data.acf` hold the finite pairs
+  used after applying `start_index`. Predictions and residuals are computed
+  on demand. With `store_data=False`, `fit.data` is `None` and residuals are
+  unavailable. You can still call `fit.predict(lags_ms)` and inspect
+  `fit.n_observations`.
+
 #### `acf_sttc()`
 
 Computes an **autocorrelation function (ACF)** for a spike train using the modified version of **Spike Time Tiling Coefficient (STTC)** ([Cutts and Eglen 2014][isttc]). This method quantifies temporal dependencies while remaining robust to firing rate variability and sparse spiking.  

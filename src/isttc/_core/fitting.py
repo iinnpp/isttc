@@ -9,7 +9,20 @@ from scipy import stats
 from scipy.optimize import curve_fit, OptimizeWarning
 from sklearn.metrics import explained_variance_score, r2_score
 
-from .results import ConfidenceInterval, FitStatus, SingleExpFitResult, SingleExpParameters
+from .models import func_multi_exp, func_single_exp
+from .results import (
+    CandidateStatus,
+    ConfidenceInterval,
+    ExpComponent,
+    ExpFitCandidate,
+    FitData,
+    FitStatus,
+    MultiExpFitConfig,
+    MultiExpFitResult,
+    MultiExpParameters,
+    SingleExpFitResult,
+    SingleExpParameters,
+)
 
 
 ExpModel = Callable[[np.ndarray, float, float, float], np.ndarray]
@@ -19,42 +32,6 @@ MAX_FIT_EVALUATIONS = 1_000_000_000
 TAU_PARAM_INDEX = 1
 CONFIDENCE_LEVEL = 0.95
 BOUNDED_TAU_PARAMS = ([0, 0, -np.inf], [np.inf, np.inf, np.inf])
-
-
-def func_single_exp(x, a, tau, c):
-    """Exponential decay plus a scaled constant offset.
-
-    The model is ``a * (exp(-x / tau) + c)``, so its amplitude is ``a``
-    and its additive baseline is ``a * c``.
-
-    :param x: 1d array, independent variable
-    :param a: float, amplitude parameter
-    :param tau: float, time constant parameter
-    :param c: float, offset scaled relative to the amplitude
-    :return: computed exponential function values
-    """
-    return a * (np.exp(-x / tau) + c)
-
-
-def func_multi_exp(x, *params):
-    """Constant baseline plus a sum of exponential decays.
-
-    Parameters are ``(c_1, tau_1, c_2, tau_2, ..., baseline)``. The
-    baseline is additive and is not treated as a timescale component.
-    """
-    if len(params) < 3 or len(params) % 2 == 0:
-        raise ValueError(
-            "Multi-exponential parameters must be (c, tau) pairs followed by a baseline"
-        )
-
-    x = np.asarray(x, dtype=float)
-    coefficients = np.asarray(params[:-1:2], dtype=float)
-    taus = np.asarray(params[1:-1:2], dtype=float)
-    baseline = float(params[-1])
-    return baseline + np.sum(
-        coefficients[:, np.newaxis] * np.exp(-x[np.newaxis, :] / taus[:, np.newaxis]),
-        axis=0,
-    )
 
 
 def _format_fit_error(error):
@@ -105,13 +82,13 @@ def _multi_exp_initial_parameters(x, y, n_components, min_tau, max_tau, offset):
         np.ones(x.size),
     ])
     linear_params, *_ = np.linalg.lstsq(design, y, rcond=None)
-    coefficients = linear_params[:-1]
+    amplitudes = linear_params[:-1]
     baseline = linear_params[-1]
     scale = max(float(np.nanmax(np.abs(y))), np.finfo(float).eps)
-    coefficients = np.maximum(coefficients, scale * 1e-6)
+    amplitudes = np.maximum(amplitudes, scale * 1e-6)
 
     initial = np.empty(2 * n_components + 1, dtype=float)
-    initial[0:-1:2] = coefficients
+    initial[0:-1:2] = amplitudes
     initial[1:-1:2] = taus
     initial[-1] = baseline
     return initial
@@ -130,6 +107,86 @@ def _sort_multi_exp_fit(popt, pcov):
     return popt[parameter_order], pcov[np.ix_(parameter_order, parameter_order)]
 
 
+def _fit_multi_exp_candidate(
+    x_fit: np.ndarray,
+    y_fit: np.ndarray,
+    n_components: int,
+    config: MultiExpFitConfig,
+    initialization_offsets: np.ndarray,
+) -> ExpFitCandidate:
+    """Keep the lowest-RSS attempt for this component count, then check eligibility."""
+    n_params = 2 * n_components + 1
+    if x_fit.size <= n_params:
+        return ExpFitCandidate(
+            n_components=n_components,
+            status=CandidateStatus.INSUFFICIENT_OBSERVATIONS,
+            message="insufficient observations",
+        )
+
+    lower_bounds = np.concatenate([
+        np.tile([0.0, config.min_tau], n_components),
+        [-np.inf],
+    ])
+    upper_bounds = np.concatenate([
+        np.tile([np.inf, config.max_tau], n_components),
+        [np.inf],
+    ])
+    best_attempt = None
+    for offset in initialization_offsets:
+        p0 = _multi_exp_initial_parameters(
+            x_fit, y_fit, n_components, config.min_tau, config.max_tau, offset
+        )
+        try:
+            with warnings.catch_warnings():
+                warnings.filterwarnings("error")
+                popt, pcov = curve_fit(
+                    func_multi_exp,
+                    x_fit,
+                    y_fit,
+                    p0=p0,
+                    bounds=(lower_bounds, upper_bounds),
+                    maxfev=MAX_FIT_EVALUATIONS,
+                )
+            y_pred = func_multi_exp(x_fit, *popt)
+            rss = float(np.sum((y_fit - y_pred) ** 2))
+            if best_attempt is None or rss < best_attempt[0]:
+                best_attempt = rss, popt, pcov
+        except (RuntimeError, OptimizeWarning, RuntimeWarning, ValueError):
+            continue
+
+    if best_attempt is None:
+        return ExpFitCandidate(
+            n_components=n_components,
+            status=CandidateStatus.FIT_FAILED,
+            message="fit failed",
+        )
+
+    rss, popt, pcov = best_attempt
+    popt, pcov = _sort_multi_exp_fit(popt, pcov)
+    parameters = MultiExpParameters(
+        components=tuple(
+            ExpComponent(float(amplitude), float(tau))
+            for amplitude, tau in zip(popt[:-1:2], popt[1:-1:2])
+        ),
+        baseline=float(popt[-1]),
+    )
+    eligible = np.all(parameters.component_fractions >= config.min_component_fraction)
+    safe_rss = max(rss, np.finfo(float).tiny)
+    bic = x_fit.size * np.log(safe_rss / x_fit.size) + n_params * np.log(x_fit.size)
+    r_squared, explained_variance = _fit_quality(y_fit, parameters.predict(x_fit))
+    return ExpFitCandidate(
+        n_components=n_components,
+        status=CandidateStatus.ELIGIBLE if eligible else CandidateStatus.BELOW_MIN_FRACTION,
+        parameters=parameters,
+        covariance=pcov,
+        rss=rss,
+        bic=float(bic),
+        r_squared=float(r_squared),
+        explained_variance=float(explained_variance),
+        message="" if eligible else "component below minimum amplitude fraction",
+    )
+
+
 def fit_multi_exponential(
     acf: ArrayLike,
     *,
@@ -140,10 +197,11 @@ def fit_multi_exponential(
     min_tau: Optional[float] = None,
     max_tau: Optional[float] = None,
     n_initializations: int = 5,
-):
+    store_data: bool = True,
+) -> MultiExpFitResult:
     """Fit and select 1--4 exponential components with an additive baseline.
 
-    The fitted model is ``AC(t) = baseline + sum_i c_i * exp(-t / tau_i)``.
+    The fitted model is ``AC(t) = baseline + sum_i amplitude_i * exp(-t / tau_i)``.
     Including an additive baseline in every candidate makes the one-component
     model equivalent to ``func_single_exp`` up to parameterization. Candidate
     models are ranked by ``BIC = n * log(RSS / n) + k * log(n)``, where
@@ -151,8 +209,8 @@ def fit_multi_exponential(
     when every exponential component contributes at least
     ``min_component_fraction`` of the total exponential amplitude. The
     baseline is excluded from both this contribution calculation and the
-    amplitude-weighted effective timescale. No R-squared threshold is applied;
-    R-squared and explained variance are returned only as diagnostics.
+    amplitude-weighted effective timescale. R-squared and explained variance
+    are returned only as diagnostics.
 
     :param acf: 1D autocorrelation values.
     :param lag_times: Optional 1D lag values in physical units. If omitted,
@@ -163,9 +221,10 @@ def fit_multi_exponential(
     :param min_tau: Optional lower timescale bound, in ``lag_times`` units.
     :param max_tau: Optional upper timescale bound, in ``lag_times`` units.
     :param n_initializations: Number of deterministic initializations per model.
-    :return: Dictionary containing the selected baseline, all selected taus
-        and coefficients, the effective timescale of the baseline-subtracted
-        decay, fit diagnostics, and results for every candidate.
+    :param store_data: Retain the finite lag/ACF pairs used in fitting.
+        With False, supply lag times explicitly to the result's predict method.
+    :return: MultiExpFitResult with the resolved configuration, all candidates
+        and the selected model, if any. Predictions are evaluated on demand.
     """
     ydata = np.asarray(acf, dtype=float)
     if ydata.ndim != 1:
@@ -207,135 +266,35 @@ def fit_multi_exponential(
     if resolved_max_tau <= resolved_min_tau:
         raise ValueError("max_tau must be greater than min_tau")
 
-    candidate_fits = []
+    config = MultiExpFitConfig(
+        start_index=start_index,
+        max_components=max_components,
+        min_component_fraction=min_component_fraction,
+        min_tau=resolved_min_tau,
+        max_tau=resolved_max_tau,
+        n_initializations=n_initializations,
+    )
     initialization_offsets = (
         np.asarray([0.0])
         if n_initializations == 1
         else np.linspace(-0.2, 0.2, n_initializations)
     )
-
-    for n_components in range(1, max_components + 1):
-        n_params = 2 * n_components + 1
-        if x_fit.size <= n_params:
-            candidate_fits.append({
-                "n_components": n_components,
-                "log_message": "insufficient observations",
-            })
-            continue
-
-        lower_bounds = np.concatenate([
-            np.tile([0.0, resolved_min_tau], n_components),
-            [-np.inf],
-        ])
-        upper_bounds = np.concatenate([
-            np.tile([np.inf, resolved_max_tau], n_components),
-            [np.inf],
-        ])
-        best_attempt = None
-
-        for offset in initialization_offsets:
-            p0 = _multi_exp_initial_parameters(
-                x_fit, y_fit, n_components, resolved_min_tau, resolved_max_tau, offset
-            )
-            try:
-                with warnings.catch_warnings():
-                    warnings.filterwarnings("error")
-                    popt, pcov = curve_fit(
-                        func_multi_exp,
-                        x_fit,
-                        y_fit,
-                        p0=p0,
-                        bounds=(lower_bounds, upper_bounds),
-                        maxfev=MAX_FIT_EVALUATIONS,
-                    )
-                y_pred = func_multi_exp(x_fit, *popt)
-                rss = float(np.sum((y_fit - y_pred) ** 2))
-                if best_attempt is None or rss < best_attempt[0]:
-                    best_attempt = rss, popt, pcov, y_pred
-            except (RuntimeError, OptimizeWarning, RuntimeWarning, ValueError):
-                continue
-
-        if best_attempt is None:
-            candidate_fits.append({
-                "n_components": n_components,
-                "log_message": "fit failed",
-            })
-            continue
-
-        rss, popt, pcov, y_pred = best_attempt
-        popt, pcov = _sort_multi_exp_fit(popt, pcov)
-        y_pred = func_multi_exp(x_fit, *popt)
-        coefficients = popt[:-1:2]
-        taus = popt[1:-1:2]
-        baseline = float(popt[-1])
-        coefficient_sum = float(np.sum(coefficients))
-        fractions = (
-            coefficients / coefficient_sum
-            if coefficient_sum > 0
-            else np.zeros_like(coefficients)
-        )
-        passes_contribution = bool(np.all(fractions >= min_component_fraction))
-        safe_rss = max(rss, np.finfo(float).tiny)
-        bic = float(
-            x_fit.size * np.log(safe_rss / x_fit.size)
-            + n_params * np.log(x_fit.size)
-        )
-        fit_r_squared, explained_var = _fit_quality(y_fit, y_pred)
-
-        candidate_fits.append({
-            "n_components": n_components,
-            "n_params": n_params,
-            "coefficients": coefficients,
-            "taus": taus,
-            "baseline": baseline,
-            "popt": popt,
-            "pcov": pcov,
-            "rss": rss,
-            "bic": bic,
-            "y_pred": y_pred,
-            "fit_r_squared": fit_r_squared,
-            "explained_var": explained_var,
-            "component_fractions": fractions,
-            "passes_contribution": passes_contribution,
-            "log_message": "ok",
-        })
-
-    eligible = [
-        candidate for candidate in candidate_fits
-        if candidate.get("log_message") == "ok" and candidate["passes_contribution"]
-    ]
-    if not eligible:
-        return {
-            "n_components": 0,
-            "coefficients": np.asarray([], dtype=float),
-            "taus": np.asarray([], dtype=float),
-            "baseline": np.nan,
-            "tau_eff": np.nan,
-            "popt": np.nan,
-            "pcov": np.nan,
-            "bic": np.nan,
-            "rss": np.nan,
-            "fit_r_squared": np.nan,
-            "explained_var": np.nan,
-            "x_fit": x_fit,
-            "y_fit": y_fit,
-            "candidate_fits": candidate_fits,
-            "log_message": "no eligible model",
-        }
-
-    selected = min(eligible, key=lambda candidate: candidate["bic"])
-    tau_eff = float(
-        np.sum(selected["coefficients"] * selected["taus"])
-        / np.sum(selected["coefficients"])
+    candidates = tuple(
+        _fit_multi_exp_candidate(x_fit, y_fit, n_components, config, initialization_offsets)
+        for n_components in range(1, max_components + 1)
     )
-    return {
-        **selected,
-        "tau_eff": tau_eff,
-        "x_fit": x_fit,
-        "y_fit": y_fit,
-        "candidate_fits": candidate_fits,
-        "log_message": "ok",
-    }
+    selected = min(
+        (candidate for candidate in candidates if candidate.eligible),
+        key=lambda candidate: candidate.bic,
+        default=None,
+    )
+    return MultiExpFitResult(
+        config=config,
+        candidates=candidates,
+        selected=selected,
+        n_observations=x_fit.size,
+        data=FitData(lag_times=x_fit, acf=y_fit) if store_data else None,
+    )
 
 
 def _fit_single_exp(

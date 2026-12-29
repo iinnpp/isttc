@@ -41,7 +41,8 @@ for name in isttc.__all__:
         (
             tau.fit_multi_exponential,
             "acf",
-            "lag_times start_index max_components min_component_fraction min_tau max_tau n_initializations",
+            "lag_times start_index max_components min_component_fraction "
+            "min_tau max_tau n_initializations store_data",
         ),
         (spike_utils.simulate_hawkes_thinning, None, "firing_rate_hz tau_ms alpha duration_ms seed"),
         (spike_utils.bin_spike_train, "spike_times", "bin_width duration verbose"),

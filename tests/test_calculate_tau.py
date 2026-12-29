@@ -4,7 +4,7 @@ from scipy import stats
 from isttc._core import fitting
 from isttc.acfunc import acf_sttc_fast
 from isttc.spike_utils import simulate_hawkes_thinning
-from isttc.tau import fit_multi_exponential, fit_single_exp, func_multi_exp
+from isttc.tau import CandidateStatus, fit_multi_exponential, fit_single_exp, func_multi_exp
 
 
 def test_fit_single_exp_ci_uses_only_fitted_observations(monkeypatch):
@@ -41,14 +41,14 @@ def test_one_component_multi_exp_is_nested_with_single_exp():
     multi_fit = fit_multi_exponential(acf, lag_times=lag_steps, start_index=1, max_components=1)
 
     parameters = single_fit.parameters
-    np.testing.assert_allclose(multi_fit["coefficients"], [parameters.amplitude], rtol=1e-6)
-    np.testing.assert_allclose(multi_fit["taus"], [single_fit.tau], rtol=1e-6)
+    np.testing.assert_allclose(multi_fit.amplitudes, [parameters.amplitude], rtol=1e-6)
+    np.testing.assert_allclose(multi_fit.taus, [single_fit.tau], rtol=1e-6)
     np.testing.assert_allclose(
-        multi_fit["baseline"],
+        multi_fit.baseline,
         parameters.amplitude * parameters.offset,
         rtol=1e-6,
     )
-    assert multi_fit["candidate_fits"][0]["n_params"] == 3
+    assert multi_fit.candidates[0].n_parameters == 3
 
 
 def test_fit_multi_exponential_selects_two_components_and_returns_all_taus():
@@ -63,13 +63,13 @@ def test_fit_multi_exponential_selects_two_components_and_returns_all_taus():
 
     fit = fit_multi_exponential(acf, lag_times=lag_times, max_components=3)
 
-    assert fit["log_message"] == "ok"
-    assert fit["n_components"] == 2
-    assert fit["taus"].shape == (2,)
-    assert np.all(np.diff(fit["taus"]) > 0)
-    np.testing.assert_allclose(fit["taus"], [25.0, 180.0], rtol=0.15)
-    np.testing.assert_allclose(fit["baseline"], 0.04, atol=0.005)
-    assert len(fit["candidate_fits"]) == 3
+    assert fit.success
+    assert fit.n_components == 2
+    assert fit.taus.shape == (2,)
+    assert np.all(np.diff(fit.taus) > 0)
+    np.testing.assert_allclose(fit.taus, [25.0, 180.0], rtol=0.15)
+    np.testing.assert_allclose(fit.baseline, 0.04, atol=0.005)
+    assert len(fit.candidates) == 3
 
 
 def test_multi_exp_baseline_prevents_upper_bound_timescale_artifact():
@@ -80,9 +80,9 @@ def test_multi_exp_baseline_prevents_upper_bound_timescale_artifact():
         for max_tau in (500.0, 1000.0, 5000.0)
     ]
 
-    assert all(fit["n_components"] == 1 for fit in fits)
-    np.testing.assert_allclose([fit["tau_eff"] for fit in fits], 100.0, rtol=1e-6)
-    np.testing.assert_allclose([fit["baseline"] for fit in fits], 0.03, rtol=1e-6)
+    assert all(fit.n_components == 1 for fit in fits)
+    np.testing.assert_allclose([fit.tau_eff for fit in fits], 100.0, rtol=1e-6)
+    np.testing.assert_allclose([fit.baseline for fit in fits], 0.03, rtol=1e-6)
 
 
 def test_fit_multi_exponential_does_not_reject_low_r_squared():
@@ -94,9 +94,9 @@ def test_fit_multi_exponential_does_not_reject_low_r_squared():
 
     fit = fit_multi_exponential(acf, lag_times=lag_times, max_components=1)
 
-    assert fit["log_message"] == "ok"
-    assert fit["n_components"] == 1
-    assert fit["fit_r_squared"] < 0.5
+    assert fit.success
+    assert fit.n_components == 1
+    assert fit.r_squared < 0.5
 
 
 def test_fit_multi_exponential_rejects_component_below_one_percent():
@@ -108,15 +108,19 @@ def test_fit_multi_exponential_rejects_component_below_one_percent():
     )
 
     fit = fit_multi_exponential(acf, lag_times=lag_times, max_components=2, min_component_fraction=0.01)
-    one_component, two_component = fit["candidate_fits"]
+    one_component, two_component = fit.candidates
 
     # BIC alone prefers the exact two-component fit, but its 0.5% component
     # is below the minimum contribution and therefore makes it ineligible.
-    assert two_component["bic"] < one_component["bic"]
-    assert np.min(two_component["component_fractions"]) < 0.01
-    assert not two_component["passes_contribution"]
-    assert fit["n_components"] == 1
-    assert fit["passes_contribution"]
+    assert two_component.bic < one_component.bic
+    assert np.min(two_component.component_fractions) < 0.01
+    assert not two_component.eligible
+    assert fit.n_components == 1
+    assert fit.selected is one_component
+    assert one_component.eligible
+    assert two_component.success
+    assert two_component.status is CandidateStatus.BELOW_MIN_FRACTION
+    np.testing.assert_allclose(two_component.predict(lag_times), acf, atol=1e-8)
 
 
 def _recover_hawkes_timescale(target_tau_ms, seed):
@@ -145,8 +149,8 @@ def _recover_hawkes_timescale(target_tau_ms, seed):
     multi_fit = fit_multi_exponential(acf, lag_times=lag_times_ms, start_index=1)
 
     assert single_fit.success
-    assert multi_fit["log_message"] == "ok"
-    return single_tau_ms, multi_fit["tau_eff"], multi_fit["n_components"]
+    assert multi_fit.success
+    return single_tau_ms, multi_fit.tau_eff, multi_fit.n_components
 
 
 def test_multi_exponential_recovers_hawkes_timescales_across_replicates():

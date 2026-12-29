@@ -26,6 +26,12 @@ Development towards version 2.0.0.
 
 ### Changed
 
+- **Breaking API change.** `fit_multi_exponential` returns a frozen
+  `MultiExpFitResult` in place of a dictionary. Use `fit.amplitudes`,
+  `fit.taus` and `fit.tau_eff` for the selected model. Inspect `fit.candidates`
+  for individual results and `fit.config` for the resolved settings. Fitted
+  observations are stored once by default. Pass `store_data=False` to omit
+  them. Predictions and residuals are computed on demand.
 - **Breaking API change.** `fit_single_exp` and `fit_single_exp_2d` return a
   frozen `SingleExpFitResult` in place of the seven-value tuple. Access the
   estimate with `fit.tau`, the interval with `fit.tau_ci` and the outcome
