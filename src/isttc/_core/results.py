@@ -79,6 +79,11 @@ class SingleExpFitResult:
     def __post_init__(self) -> None:
         object.__setattr__(self, "covariance", _readonly_array(self.covariance))
 
+    def __setstate__(self, state: dict) -> None:
+        # Unpickling skips __post_init__ and protocol 4 can restore writable arrays.
+        self.__dict__.update(state)
+        self.covariance.setflags(write=False)
+
     @property
     def tau(self) -> float:
         """Estimated timescale in lag steps."""
@@ -100,6 +105,11 @@ class FitData:
     def __post_init__(self) -> None:
         object.__setattr__(self, "lag_times", _readonly_array(self.lag_times))
         object.__setattr__(self, "acf", _readonly_array(self.acf))
+
+    def __setstate__(self, state: dict) -> None:
+        self.__dict__.update(state)
+        self.lag_times.setflags(write=False)
+        self.acf.setflags(write=False)
 
 
 @dataclass(frozen=True)
@@ -196,6 +206,11 @@ class ExpFitCandidate:
     def __post_init__(self) -> None:
         if self.covariance is not None:
             object.__setattr__(self, "covariance", _readonly_array(self.covariance))
+
+    def __setstate__(self, state: dict) -> None:
+        self.__dict__.update(state)
+        if self.covariance is not None:
+            self.covariance.setflags(write=False)
 
     @property
     def n_parameters(self) -> int:
