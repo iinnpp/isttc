@@ -29,6 +29,10 @@ Development towards version 2.0.0.
 
 ### Changed
 
+- **Breaking API change.** Removed `verbose` from all five ACF estimators,
+  `bin_spike_train`, `get_trials` and `get_lv`. Enable Python's `isttc` logger
+  at `DEBUG` level for diagnostics, including summaries of undefined Pearson
+  correlations and details of failed fits.
 - **Breaking API change.** `fit_multi_exponential` returns a frozen
   `MultiExpFitResult` in place of a dictionary. Use `fit.amplitudes`,
   `fit.taus` and `fit.tau_eff` for the selected model. Inspect `fit.candidates`

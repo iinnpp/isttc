@@ -51,7 +51,6 @@ if __name__ == "__main__":
                 [int(spike) for spike in st],
                 bin_width=bin_size,
                 duration=duration_ms[i],
-                verbose=False,
             )
             for i, st in enumerate(spike_trains)
         ]
@@ -109,7 +108,6 @@ if __name__ == "__main__":
                 lag_shift=bin_size,
                 sttc_dt=sttc_dt_full,
                 duration=duration_ms[idx],
-                verbose=False,
             )
             elapsed_acf = time.perf_counter() - start
             acf_elapsed_time_l.append(elapsed_acf)
@@ -165,7 +163,6 @@ if __name__ == "__main__":
                 acf_matrix, acf_avg = acf_pearsonr_trial_avg(
                     spikes_trials_binned,
                     n_lags=n_lags,
-                    verbose=False,
                 )
                 elapsed_acf = time.perf_counter() - start
                 elapsed_acf_l.append(elapsed_acf)
@@ -210,12 +207,13 @@ if __name__ == "__main__":
                 if (m % 50) == 0:
                     print(f'Sampling iteration {m}')
                 spikes_trials = trial_dict[k][m]
-                acf_matrix, acf_avg = acf_sttc_trial_avg(spikes_trials,
-                                                         n_lags=n_lags,
-                                                         bin_width=bin_size,
-                                                         sttc_dt=sttc_dt_avg,
-                                                         trial_spacing=int(150 * (fs / 1000)), # 150 ms is default
-                                                         verbose=False)
+                acf_matrix, acf_avg = acf_sttc_trial_avg(
+                    spikes_trials,
+                    n_lags=n_lags,
+                    bin_width=bin_size,
+                    sttc_dt=sttc_dt_avg,
+                    trial_spacing=int(150 * (fs / 1000)),  # 150 ms is default
+                )
                 fit = fit_single_exp(acf_avg, start_index=1, model=func_single_exp)
                 isttc_avg_taus_l.append(single_exp_record(fit))
                 isttc_avg_acf_l.append(acf_avg)
@@ -253,13 +251,14 @@ if __name__ == "__main__":
                 spikes_trials = trial_dict[k][m]
 
                 start = time.perf_counter()
-                acf_concat = acf_sttc_trial_concat(spikes_trials,
-                                                   n_lags=n_lags,
-                                                   lag_shift=bin_size,
-                                                   sttc_dt=sttc_dt_full,
-                                                   trial_duration=trial_len,
-                                                   trial_spacing=int(3*trial_len * (fs / 1000)), # 3 is default
-                                                   verbose=False)
+                acf_concat = acf_sttc_trial_concat(
+                    spikes_trials,
+                    n_lags=n_lags,
+                    lag_shift=bin_size,
+                    sttc_dt=sttc_dt_full,
+                    trial_duration=trial_len,
+                    trial_spacing=int(3 * trial_len * (fs / 1000)),  # 3 is default
+                )
                 elapsed_acf = time.perf_counter() - start
                 elapsed_acf_l.append(elapsed_acf)
 

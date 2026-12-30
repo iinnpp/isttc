@@ -86,6 +86,23 @@ Both spike trains yield counts of `[2, 1]`. Binning drops a partial final bin
 and includes the right edge of the last complete bin. For trial-based STTC,
 `trial_spacing` is the offset between consecutive trial starts.
 
+#### Logging
+
+Remove the `verbose` argument from calls to the ACF and spike train functions.
+The library leaves logging configuration to the caller. To see diagnostic
+summaries in a script or notebook, enable debug logging for `isttc`.
+
+```python
+import logging
+
+logging.basicConfig()
+logging.getLogger("isttc").setLevel(logging.DEBUG)
+```
+
+Use `logging.getLogger("isttc").setLevel(logging.WARNING)` to turn off
+debug messages. Fit results still report failures through `fit.success`
+and `fit.message` regardless of the logging level.
+
 #### Autocorrelation results
 
 `acf_sttc` and `acf_sttc_trial_concat` return one-dimensional NumPy arrays
@@ -209,11 +226,11 @@ Computes an **autocorrelation function (ACF)** for a spike train using the modif
 [isttc]:https://pubmed.ncbi.nlm.nih.gov/25339742/
 
 ```python
-def acf_sttc(spike_times, *, n_lags, lag_shift, sttc_dt, duration, verbose=False): ...
+def acf_sttc(spike_times, *, n_lags, lag_shift, sttc_dt, duration): ...
 ```
 [go to implementation][acf_sttc]
 
-[acf_sttc]:src/isttc/_core/autocorrelation.py#L350
+[acf_sttc]:src/isttc/_core/autocorrelation.py#L312
 
 #### `acf_sttc_fast()`
 
@@ -223,7 +240,7 @@ shift below the recording duration. Fractional shifts and the endpoint can
 produce different results in the two implementations.
 
 ```python
-def acf_sttc_fast(spike_times, *, n_lags, lag_shift, sttc_dt, duration, verbose=False): ...
+def acf_sttc_fast(spike_times, *, n_lags, lag_shift, sttc_dt, duration): ...
 ```
 
 Benchmarking on 1000 synthetic Hawkes spike trains spanning firing rates from 0.01 to 10 Hz, timescales from 50 to 300 ms, and excitation strengths from 0.1 to 0.9 showed:
@@ -241,7 +258,7 @@ python benchmarks/benchmark_acf_sttc_fast.py --num-settings 1000 --repeats 1
 
 [go to implementation][acf_sttc_fast]
 
-[acf_sttc_fast]:src/isttc/_core/autocorrelation.py#L454
+[acf_sttc_fast]:src/isttc/_core/autocorrelation.py#L410
 
 #### `acf_sttc_trial_concat()`
 
@@ -249,10 +266,10 @@ Computes the **autocorrelation function (ACF)** across multiple spike train tria
 
 ```python
 def acf_sttc_trial_concat(
-    trials, *, n_lags, lag_shift, sttc_dt, trial_duration, trial_spacing, verbose=True
+    trials, *, n_lags, lag_shift, sttc_dt, trial_duration, trial_spacing
 ): ...
 ```
 
 [go to implementation][acf_sttc_trial_concat]
 
-[acf_sttc_trial_concat]:src/isttc/_core/autocorrelation.py#L503
+[acf_sttc_trial_concat]:src/isttc/_core/autocorrelation.py#L462

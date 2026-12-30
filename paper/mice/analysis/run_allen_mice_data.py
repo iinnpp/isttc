@@ -100,7 +100,6 @@ if __name__ == "__main__":
                         [int(spike) for spike in sua_list[j][8:]],
                         bin_width=bin_width_samples,
                         duration=signal_len,
-                        verbose=True,
                     )
                     sua_list_binned_l.append(binned_spike_train)
 
@@ -146,7 +145,6 @@ if __name__ == "__main__":
                                 lag_shift=lag_shift,
                                 sttc_dt=sttc_dt,
                                 duration=signal_len,
-                                verbose=False,
                             ))
                         # print(spike_train_acf)
                         isttc_full_l.append(spike_train_acf)
@@ -216,7 +214,6 @@ if __name__ == "__main__":
                     pearsonr_acf_matrix, pearsonr_acf_average = acf_pearsonr_trial_avg(
                         spikes_trials_binned,
                         n_lags=n_lags,
-                        verbose=False,
                     )
                     fit = fit_single_exp(
                         pearsonr_acf_average,
@@ -253,7 +250,6 @@ if __name__ == "__main__":
                         bin_width=int(bin_size * (fs / 1000)),
                         sttc_dt=sttc_dt_avg,
                         trial_spacing=int(150 * (fs / 1000)),
-                        verbose=False,
                     )
                     fit = fit_single_exp(
                         sttc_acf_average,
@@ -291,7 +287,6 @@ if __name__ == "__main__":
                         sttc_dt=sttc_dt_concat,
                         trial_duration=trial_len,
                         trial_spacing=int(3000 * (fs / 1000)),
-                        verbose=False,
                     )
                     fit = fit_single_exp(
                         acf_concat,

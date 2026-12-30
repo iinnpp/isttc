@@ -1,5 +1,6 @@
 """Estimate intrinsic timescale (tau) from autocorrelation functions."""
 
+import logging
 import warnings
 from typing import Callable, Literal, Optional
 
@@ -24,6 +25,7 @@ from .results import (
     SingleExpParameters,
 )
 
+logger = logging.getLogger(__name__)
 
 ExpModel = Callable[[np.ndarray, float, float, float], np.ndarray]
 IntervalMethod = Literal["student_t", "normal"]
@@ -32,13 +34,6 @@ MAX_FIT_EVALUATIONS = 1_000_000_000
 TAU_PARAM_INDEX = 1
 CONFIDENCE_LEVEL = 0.95
 BOUNDED_TAU_PARAMS = ([0, 0, -np.inf], [np.inf, np.inf, np.inf])
-
-
-def _format_fit_error(error):
-    print(f'{type(error).__name__}: {error}')
-    if isinstance(error, ValueError):
-        print('Possible reason: acf contains NaNs, low spike count')
-    return type(error).__name__
 
 
 def _tau_interval(
@@ -151,7 +146,11 @@ def _fit_multi_exp_candidate(
             rss = float(np.sum((y_fit - y_pred) ** 2))
             if best_attempt is None or rss < best_attempt[0]:
                 best_attempt = rss, popt, pcov
-        except (RuntimeError, OptimizeWarning, RuntimeWarning, ValueError):
+        except (RuntimeError, OptimizeWarning, RuntimeWarning, ValueError) as error:
+            logger.debug(
+                "Fit attempt for %d components failed with %s: %s",
+                n_components, type(error).__name__, error,
+            )
             continue
 
     if best_attempt is None:
@@ -347,6 +346,7 @@ def _fit_single_exp(
             tau_ci = _tau_interval(parameters, pcov, n_observations, ci_method)
             r_squared, explained_variance = _fit_quality(y, model(x, *popt))
         except (RuntimeError, OptimizeWarning, RuntimeWarning, ValueError) as error:
+            logger.debug("Single-exponential fit failed with %s: %s", type(error).__name__, error)
             return SingleExpFitResult(
                 parameters=SingleExpParameters(np.nan, np.nan, np.nan),
                 covariance=np.full((3, 3), np.nan),
@@ -355,7 +355,7 @@ def _fit_single_exp(
                 explained_variance=np.nan,
                 n_observations=n_observations,
                 status=FitStatus.FAILED,
-                message=_format_fit_error(error),
+                message=type(error).__name__,
             )
 
     return SingleExpFitResult(

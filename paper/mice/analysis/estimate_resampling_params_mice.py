@@ -95,7 +95,6 @@ if __name__ == "__main__":
                         duration=signal_len,
                         n_trials=n_trials,
                         trial_duration=trial_len,
-                        verbose=False,
                     )
                     spikes_trials_binned = bin_trials(
                         spikes_trials,
@@ -106,7 +105,6 @@ if __name__ == "__main__":
                     _, acf_average = acf_pearsonr_trial_avg(
                         spikes_trials_binned,
                         n_lags=n_lags,
-                        verbose=False,
                     )
                     fit = fit_single_exp(
                         acf_average,
@@ -121,7 +119,6 @@ if __name__ == "__main__":
                         bin_width=int(bin_size * (fs / 1000)),
                         sttc_dt=sttc_dt_avg,
                         trial_spacing=int(150 * (fs / 1000)),
-                        verbose=False,
                     )
                     fit = fit_single_exp(
                         sttc_acf_average,
@@ -137,7 +134,6 @@ if __name__ == "__main__":
                         sttc_dt=sttc_dt_concat,
                         trial_duration=trial_len,
                         trial_spacing=int(3000 * (fs / 1000)),
-                        verbose=False,
                     )
                     fit = fit_single_exp(
                         acf_concat,

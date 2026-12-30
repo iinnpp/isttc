@@ -10,6 +10,7 @@ On trials:
 * iSTTC trial averaged (with 0-padding),
 * iSTTC trial concat (with 0-padding).
 """
+import logging
 import warnings
 from typing import Sequence
 
@@ -19,8 +20,10 @@ from scipy.stats import pearsonr, ConstantInputWarning
 
 from .results import TrialACFResult
 
+logger = logging.getLogger(__name__)
 
-def my_autocorr(signal_, lag_=1, verbose_=False):
+
+def my_autocorr(signal_, lag_=1):
     """
     Manually computes autocorrelation at a specified lag for a 1D signal without using acf function. Just a sanity check.
 
@@ -28,32 +31,22 @@ def my_autocorr(signal_, lag_=1, verbose_=False):
         Binned spike train for which autocorrelation is computed.
     :param lag_: int,
         Lag at which to compute autocorrelation. Must be less than the length of the signal.
-    :param verbose_: bool, default False,
-        If True, prints internal computation details for debugging.
 
     :return:
         ac_lag : float,
             Autocorrelation value at the specified lag.
     """
-    if verbose_:
-        print('Calc for lag {}, input length {}'.format(lag_, signal_.shape))
-
     signal_mean = np.mean(signal_)
     denominator = sum((signal_ - signal_mean) ** 2)
-    if verbose_:
-        print('y_mean = {}, denominator = {}'.format(signal_mean, denominator))
     numerator_p1 = signal_[lag_:] - signal_mean
     numerator_p2 = signal_[:-lag_] - signal_mean
-    if verbose_:
-        print('shape numerator_p1 {}, numerator_p2 {}'.format(numerator_p1.shape, numerator_p2.shape))
     numerator = sum(numerator_p1 * numerator_p2)
     ac_lag = numerator / denominator
-    if verbose_:
-        print('acf_lag {}'.format(ac_lag))
+    logger.debug("Autocorrelation at lag %s for %d bins is %s", lag_, len(signal_), ac_lag)
     return ac_lag
 
 
-def my_acf(signal_, n_lags_=2, verbose_=False):
+def my_acf(signal_, n_lags_=2):
     """
     Computes the autocorrelation function (ACF) of a 1D signal without using acf function. Just a sanity check.
 
@@ -61,8 +54,6 @@ def my_acf(signal_, n_lags_=2, verbose_=False):
         Binned spike train for which autocorrelation is computed.
     :param n_lags_: int,
         Number of lags to compute. If greater than or equal to signal length, it will be reduced to len(signal) - 1.
-    :param verbose_: bool, default False,
-        If True, prints diagnostic information. If False, runs silently.
 
     :return:
         acf_result : ndarray of shape (n_lags_ + 1,),
@@ -72,14 +63,12 @@ def my_acf(signal_, n_lags_=2, verbose_=False):
     acf_result = [1]
     if n_lags_ >= len(signal_):
         n_lags = n_lags_ - 1
-        if verbose_:
-            print('n_lags ({}) is >= signal length ({}). Setting n_lags to {}...'
-                  .format(n_lags_, len(signal_), n_lags))
+        logger.debug("Reduced requested lags from %d to %d for %d bins", n_lags_, n_lags, len(signal_))
     else:
         n_lags = n_lags_
 
     for i in range(1, (n_lags + 1)):
-        acf_result.append(my_autocorr(signal_, i, verbose_))
+        acf_result.append(my_autocorr(signal_, i))
     return np.array(acf_result)
 
 
@@ -87,7 +76,6 @@ def acf_pearsonr_trial_avg(
     binned_trials: np.ndarray,
     *,
     n_lags: int,
-    verbose: bool = False,
 ) -> TrialACFResult:
     """
     Trial-averaged autocorrelation using Pearson correlation coefficient (PearsonR).
@@ -97,17 +85,13 @@ def acf_pearsonr_trial_avg(
         Binned spiking data where each row represents a trial and each column a time bin.
     :param n_lags: int,
         Number of lags including zero. Uses the first n_lags bins of each trial.
-    :param verbose: bool, default False,
-        If True, prints diagnostic information. If False, runs silently.
 
     :return: TrialACFResult with the pairwise Pearson correlation matrix
         and the average at each lag. Undefined correlations are NaN.
     """
     time_series_a = binned_trials[:, :n_lags]
     n_bins = time_series_a.shape[1]
-    if verbose:
-        print('n_bins to use {}'.format(n_bins))
-
+    constant_pairs = 0
     acf_matrix = np.zeros((n_bins, n_bins))
     for i in np.arange(n_bins - 1):
         for j in np.arange(i + 1, n_bins):  # filling i-th row
@@ -116,25 +100,30 @@ def acf_pearsonr_trial_avg(
                 try:
                     r, p = pearsonr(time_series_a[:, i], time_series_a[:, j])
                     acf_matrix[i, j] = r
-                except ConstantInputWarning as e:
-                    print('ERROR: Pearson r can not be calculated for i={}, j={}, error {}'.format(i, j, e))
+                except ConstantInputWarning:
+                    constant_pairs += 1
                     acf_matrix[i, j] = np.nan
     np.fill_diagonal(acf_matrix, 1)
 
     acf_average = np.zeros((n_bins,))
+    undefined_lags = 0
     for i in range(n_bins):
         with warnings.catch_warnings():
             warnings.filterwarnings('error')
             try:
                 acf_average[i] = np.nanmean(np.diag(acf_matrix, k=i))
-            except RuntimeWarning as e:
-                print('ERROR: ACF average (mean) can not be calculated for lag={}'.format(i), e)
+            except RuntimeWarning:
+                undefined_lags += 1
                 acf_average[i] = np.nan
 
+    logger.debug(
+        "Pearson ACF over %d trials and %d bins had %d pairs with constant input and %d undefined lags",
+        time_series_a.shape[0], n_bins, constant_pairs, undefined_lags,
+    )
     return TrialACFResult(matrix=acf_matrix, average=acf_average)
 
 
-def sttc_calculate_t(spiketrain_, n_spikes_, dt_, t_start_, t_stop_, verbose_=True):
+def sttc_calculate_t(spiketrain_, n_spikes_, dt_, t_start_, t_stop_):
     """
     Computes the proportion of total recording time that lies within ±dt of any spike in the spike train.
     This is referred to as T in the STTC calculation.
@@ -149,8 +138,6 @@ def sttc_calculate_t(spiketrain_, n_spikes_, dt_, t_start_, t_stop_, verbose_=Tr
         Start time of the recording window.
     :param t_stop_: float,
         End time of the recording window.
-    :param verbose_: bool, default False,
-        If True, prints detailed computation information.
 
     :return:
         time_abs: float,
@@ -159,30 +146,20 @@ def sttc_calculate_t(spiketrain_, n_spikes_, dt_, t_start_, t_stop_, verbose_=Tr
             Proportion of total time (relative to recording window) that is covered by the tiled intervals.
             Used as `T_A` or `T_B` in the STTC formula.
     """
-    if verbose_:
-        print(f'sttc_calculate_t  spiketrain {spiketrain_}, n spikes {n_spikes_}')
     if n_spikes_ == 0:
         return 0, 0
 
     # Maximum possible time
     time_abs = 2 * n_spikes_ * dt_
-    if verbose_:
-        print(f'Initial time_abs: {time_abs}')
 
     # Handle single spike case
     if n_spikes_ == 1:
-        if verbose_:
-            print('n spike 1')
         # Adjust for the first spike
         if spiketrain_[0] - t_start_ < dt_:
             time_abs += spiketrain_[0] - dt_ - t_start_
-            if verbose_:
-                print(f'n spike 1, adjustment for first spike: {time_abs}')
         # Adjust for the last spike
         if t_stop_ - spiketrain_[-1] < dt_:
             time_abs += t_stop_ - (spiketrain_[-1] + dt_)
-            if verbose_:
-                print(f'n spike 1, adjustment for last spike: {time_abs}')
 
     else:  # Multiple spikes case
         diff = np.diff(spiketrain_)
@@ -195,13 +172,8 @@ def sttc_calculate_t(spiketrain_, n_spikes_, dt_, t_start_, t_stop_, verbose_=Tr
         if t_stop_ - spiketrain_[-1] < dt_:
             time_abs += t_stop_ - (spiketrain_[-1] + dt_)
 
-    if verbose_:
-        print(f'Adjusted time_abs: {time_abs}')
-
     # Calculate the proportion of the total recording time
     time_prop = time_abs / (t_stop_ - t_start_)
-    if verbose_:
-        print(f'Total time: {t_stop_ - t_start_}, Time proportion: {time_prop}')
 
     return time_abs, time_prop
 
@@ -246,7 +218,7 @@ def sttc_calculate_p(spiketrain_1_, spiketrain_2_, n_spikes_1_, n_spikes_2_, dt_
     return n_tiled_spikes
 
 
-def sttc(spiketrain_1_l_, spiketrain_2_l_, t_start_, t_stop_, dt_, verbose_=True):
+def sttc(spiketrain_1_l_, spiketrain_2_l_, t_start_, t_stop_, dt_):
     """
     Computes the Spike Time Tiling Coefficient (STTC) between two spike trains as described in Cutts and Eglen, 2014.
 
@@ -260,8 +232,6 @@ def sttc(spiketrain_1_l_, spiketrain_2_l_, t_start_, t_stop_, dt_, verbose_=True
         End time of the recording window.
     :param dt_: float,
         Temporal window (half-width) within which spikes from one train are considered to be "tiled" by spikes from the other.
-    :param verbose_: bool, default True,
-        If True, prints internal computation results and diagnostics.
 
     :return:
         sttc_result : float,
@@ -274,8 +244,8 @@ def sttc(spiketrain_1_l_, spiketrain_2_l_, t_start_, t_stop_, dt_, verbose_=True
         return 0
 
     # Calculate tiling and proportion times for both spike trains
-    time_a, t_a = sttc_calculate_t(spiketrain_1_l_, n_a, dt_, t_start_, t_stop_, verbose_)
-    time_b, t_b = sttc_calculate_t(spiketrain_2_l_, n_b, dt_, t_start_, t_stop_, verbose_)
+    time_a, t_a = sttc_calculate_t(spiketrain_1_l_, n_a, dt_, t_start_, t_stop_)
+    time_b, t_b = sttc_calculate_t(spiketrain_2_l_, n_b, dt_, t_start_, t_stop_)
 
     # Calculate proportions of tiled spikes
     p_a = sttc_calculate_p(spiketrain_1_l_, spiketrain_2_l_, n_a, n_b, dt_) / n_a
@@ -291,13 +261,10 @@ def sttc(spiketrain_1_l_, spiketrain_2_l_, t_start_, t_stop_, dt_, verbose_=True
     else:
         sttc_result = 0.5 * (p_a - t_b) / (1 - p_a * t_b) + 0.5 * (p_b - t_a) / (1 - p_b * t_a)
 
-    if verbose_:
-        print(f'STTC: {sttc_result}')
-
     return sttc_result
 
 
-def sttc_fixed_2t(spiketrain_1_l_, spiketrain_2_l_, dt_, t_a_, t_b_, verbose_=False):
+def sttc_fixed_2t(spiketrain_1_l_, spiketrain_2_l_, dt_, t_a_, t_b_):
     """
     Calculate the Spike Time Tiling Coefficient (STTC) for two spike trains with fixed t_a and t_b.
 
@@ -313,8 +280,6 @@ def sttc_fixed_2t(spiketrain_1_l_, spiketrain_2_l_, dt_, t_a_, t_b_, verbose_=Fa
         second spike train.
     :param dt_: float,
         Temporal window (half-width) within which spikes from one train are considered to be "tiled" by spikes from the other.
-    :param verbose_: bool, default False,
-        If True, prints internal computation results and diagnostics.
 
     :return:
         sttc_result : float,
@@ -341,9 +306,6 @@ def sttc_fixed_2t(spiketrain_1_l_, spiketrain_2_l_, dt_, t_a_, t_b_, verbose_=Fa
     else:
         sttc_result = 0.5 * (p_a - t_b_) / (1 - p_a * t_b_) + 0.5 * (p_b - t_a_) / (1 - p_b * t_a_)
 
-    if verbose_:
-        print(f'STTC: {sttc_result}')
-
     return sttc_result
 
 
@@ -354,7 +316,6 @@ def acf_sttc(
     lag_shift: float,
     sttc_dt: float,
     duration: float,
-    verbose: bool = False,
 ) -> NDArray[np.float64]:
     """
     Computes an autocorrelation function (ACF) using the Spike Time Tiling Coefficient (STTC).
@@ -373,8 +334,6 @@ def acf_sttc(
         Temporal window (±dt) used in the STTC calculation.
     :param duration: float,
         Total duration of the spike train (same unit as `spike_times`).
-    :param verbose: bool, default False,
-        If True, prints intermediate diagnostic information.
 
     :return: One-dimensional float64 array of STTC values starting at lag zero.
     """
@@ -383,11 +342,13 @@ def acf_sttc(
         shifts = np.linspace(lag_shift, lag_shift * (n_lags - 1), n_lags - 1).astype(int)
     else:
         shifts = np.linspace(lag_shift, lag_shift * n_lags, n_lags).astype(int)
-    if verbose:
-        print('shifts {}'.format(shifts))
+    logger.debug(
+        "STTC ACF for %d spikes with %d shifts, lag_shift=%s, sttc_dt=%s, duration=%s",
+        len(spike_times), len(shifts), lag_shift, sttc_dt, duration,
+    )
 
     # Calculate the STTC for the original (unshifted) signal
-    sttc_no_shift = sttc(spike_times, spike_times, t_start_=0, t_stop_=duration, dt_=sttc_dt, verbose_=verbose)
+    sttc_no_shift = sttc(spike_times, spike_times, t_start_=0, t_stop_=duration, dt_=sttc_dt)
     acf_l = [sttc_no_shift]
 
     # Iterate through each shift and calculate the STTC for shifted signals
@@ -396,16 +357,13 @@ def acf_sttc(
         spike_2 = spike_times[spike_times < duration - shift]
         # align, only 1st
         spike_1_aligned = spike_1 - shift
-        if verbose:
-            print('spike_1 {}, spike_2 {}'.format(spike_1.shape, spike_2.shape))
-        isttc = sttc(spike_1_aligned, spike_2, t_start_=0, t_stop_=duration - shift, dt_=sttc_dt,
-                     verbose_=verbose)
+        isttc = sttc(spike_1_aligned, spike_2, t_start_=0, t_stop_=duration - shift, dt_=sttc_dt)
         acf_l.append(isttc)
 
     return np.asarray(acf_l, dtype=np.float64)
 
 
-def sttc_calculate_t_fast(spiketrain_, n_spikes_, dt_, t_start_, t_stop_, verbose_=False):
+def sttc_calculate_t_fast(spiketrain_, n_spikes_, dt_, t_start_, t_stop_):
     """
     Fast version of sttc_calculate_t using vectorised overlap calculation.
 
@@ -429,8 +387,6 @@ def sttc_calculate_t_fast(spiketrain_, n_spikes_, dt_, t_start_, t_stop_, verbos
         time_abs += t_stop_ - (spiketrain[-1] + dt_)
 
     time_prop = time_abs / (t_stop_ - t_start_)
-    if verbose_:
-        print(f'STTC fast T: time_abs {time_abs}, time_prop {time_prop}')
     return float(time_abs), float(time_prop)
 
 
@@ -458,7 +414,6 @@ def acf_sttc_fast(
     lag_shift: float,
     sttc_dt: float,
     duration: float,
-    verbose: bool = False,
 ) -> NDArray[np.float32]:
     """
     Fast autocorrelation using STTC.
@@ -469,6 +424,10 @@ def acf_sttc_fast(
     :return: One-dimensional float32 array of STTC values starting at lag zero.
     """
     spikes = np.asarray(spike_times, dtype=np.float64)
+    logger.debug(
+        "Fast STTC ACF for %d spikes with %d shifts, lag_shift=%s, sttc_dt=%s, duration=%s",
+        len(spikes), n_lags, lag_shift, sttc_dt, duration,
+    )
     acf = np.full(n_lags + 1, np.nan, dtype=np.float32)
     acf[0] = 0.0 if len(spikes) == 0 else 1.0
 
@@ -486,8 +445,8 @@ def acf_sttc_fast(
             acf[k] = 0.0
             continue
 
-        _, t_a = sttc_calculate_t_fast(spike_1, n_a, sttc_dt, 0, t_stop, verbose)
-        _, t_b = sttc_calculate_t_fast(spike_2, n_b, sttc_dt, 0, t_stop, verbose)
+        _, t_a = sttc_calculate_t_fast(spike_1, n_a, sttc_dt, 0, t_stop)
+        _, t_b = sttc_calculate_t_fast(spike_2, n_b, sttc_dt, 0, t_stop)
         p_a = sttc_calculate_p_fast(spike_1, spike_2, n_a, n_b, sttc_dt) / n_a
         p_b = sttc_calculate_p_fast(spike_2, spike_1, n_b, n_a, sttc_dt) / n_b
 
@@ -508,7 +467,6 @@ def acf_sttc_trial_concat(
     sttc_dt: int,
     trial_duration: int,
     trial_spacing: int,
-    verbose: bool = True,
 ) -> NDArray[np.float64]:
     """
     Compute STTC across concatenated trials after shifting within each trial.
@@ -524,7 +482,6 @@ def acf_sttc_trial_concat(
     :param sttc_dt: int, dt parameter for STTC calculation (in time points).
     :param trial_duration: int, len of a trial (in time points). All trials have the same length.
     :param trial_spacing: Time between consecutive trial starts after concatenation.
-    :param verbose: bool, default True, diagnostic printout if True, silent otherwise
     :return: One-dimensional float64 array of STTC values starting at lag zero.
     """
 
@@ -534,20 +491,22 @@ def acf_sttc_trial_concat(
             concatenated = np.hstack((concatenated, np.asarray(spike_train) + idx_spike_train * padding_len))
         return concatenated
 
-    def calculate_t_term(spike_train_l, trial_len, dt, verbose):
-        abs_time_sum = sum(sttc_calculate_t(spike_train, len(spike_train), dt, 0, trial_len, verbose)[0]
+    def calculate_t_term(spike_train_l, trial_len, dt):
+        abs_time_sum = sum(sttc_calculate_t(spike_train, len(spike_train), dt, 0, trial_len)[0]
                            for spike_train in spike_train_l)
         return abs_time_sum / (len(spike_train_l) * trial_len)
 
-    if verbose:
-        print('Processing {} trials: n lags {}, lag shift {}, sttc dt {}, trial spacing {}'.
-              format(len(trials), n_lags, lag_shift, sttc_dt, trial_spacing))
+    logger.debug(
+        "Concatenated STTC ACF over %d trials with n_lags=%d, lag_shift=%s, "
+        "sttc_dt=%s, trial_duration=%s, trial_spacing=%s",
+        len(trials), n_lags, lag_shift, sttc_dt, trial_duration, trial_spacing,
+    )
 
     # calculate for the non-shifted signal (lag 0)
     spike_train_concat = concatenate_trials_with_padding(trials, trial_spacing)
-    time_proc_sum = calculate_t_term(trials, trial_duration, sttc_dt, verbose)
+    time_proc_sum = calculate_t_term(trials, trial_duration, sttc_dt)
     sttc_no_shift = sttc_fixed_2t(spike_train_concat, spike_train_concat, dt_=sttc_dt,
-                                  t_a_=time_proc_sum, t_b_=time_proc_sum, verbose_=verbose)
+                                  t_a_=time_proc_sum, t_b_=time_proc_sum)
     acf_l = [sttc_no_shift]
 
     # generate signal shifts
@@ -555,13 +514,9 @@ def acf_sttc_trial_concat(
         shifts_l = np.linspace(lag_shift, lag_shift * (n_lags - 1), n_lags - 1).astype(int)
     else:
         shifts_l = np.linspace(lag_shift, lag_shift * n_lags, n_lags).astype(int)
-    if verbose:
-        print('Generated lag shifts: {}'.format(shifts_l))
 
     # calculated for shifted signal
     for shift in shifts_l:
-        if verbose:
-            print('Calculating sttc for lag shift {}'.format(shift))
         # Get shifted spike trains
         spike_train_1_shifted_l, spike_train_2_shifted_l = [], []
         for idx, trial in enumerate(trials, start=0):
@@ -570,16 +525,12 @@ def acf_sttc_trial_concat(
         # Concatenate shifted spike trains
         spike_trial_1_concat = concatenate_trials_with_padding(spike_train_1_shifted_l, trial_spacing)
         spike_trial_2_concat = concatenate_trials_with_padding(spike_train_2_shifted_l, trial_spacing)
-        if verbose:
-            print('spike_1 {}, spike_2 {}'.format(spike_trial_1_concat.shape, spike_trial_2_concat.shape))
-            print(spike_trial_1_concat)
-            print(spike_trial_2_concat)
         # Calculate T term for sttc
-        time_prop_sum_shift_1 = calculate_t_term(spike_train_1_shifted_l, trial_duration - shift, sttc_dt, verbose)
-        time_prop_sum_shift_2 = calculate_t_term(spike_train_2_shifted_l, trial_duration - shift, sttc_dt, verbose)
+        time_prop_sum_shift_1 = calculate_t_term(spike_train_1_shifted_l, trial_duration - shift, sttc_dt)
+        time_prop_sum_shift_2 = calculate_t_term(spike_train_2_shifted_l, trial_duration - shift, sttc_dt)
         # Calculate sttc for the shifted signals
         isttc = sttc_fixed_2t(spike_trial_1_concat, spike_trial_2_concat, dt_=sttc_dt,
-                              t_a_=time_prop_sum_shift_1, t_b_=time_prop_sum_shift_2, verbose_=verbose)
+                              t_a_=time_prop_sum_shift_1, t_b_=time_prop_sum_shift_2)
         acf_l.append(isttc)
 
     return np.asarray(acf_l, dtype=np.float64)
@@ -629,7 +580,6 @@ def acf_sttc_trial_avg(
     bin_width: int,
     sttc_dt: int,
     trial_spacing: int,
-    verbose: bool = True,
 ) -> TrialACFResult:
     """
     Compute trial-averaged STTC across the first n_lags bins of each trial.
@@ -643,7 +593,6 @@ def acf_sttc_trial_avg(
     :param bin_width: Width of each time bin in spike time units.
     :param sttc_dt: int, dt parameter for STTC calculation
     :param trial_spacing: Time between consecutive trial starts in the pooled bins.
-    :param verbose: bool, default True, diagnostic printout if True, silent otherwise
     :return: TrialACFResult with the pairwise STTC matrix and the average at each lag.
     """
     def extract_lag(spike_train: np.ndarray, lag_idx: int, lag_shift: int) -> np.ndarray:
@@ -652,14 +601,16 @@ def acf_sttc_trial_avg(
         end = start + lag_shift
         return spike_train[(spike_train > start) & (spike_train <= end)]
 
-    def calculate_t_term(spike_train_l, trial_len, dt, verbose):
-        abs_time_sum = sum(sttc_calculate_t(spike_train, len(spike_train), dt, 0, trial_len, verbose)[0]
+    def calculate_t_term(spike_train_l, trial_len, dt):
+        abs_time_sum = sum(sttc_calculate_t(spike_train, len(spike_train), dt, 0, trial_len)[0]
                            for spike_train in spike_train_l)
         return abs_time_sum / (len(spike_train_l) * trial_len)
 
-    if verbose:
-        print('Processing {} trials: n lags {}, bin width {}, sttc dt {}, trial spacing {}'.
-              format(len(trials), n_lags, bin_width, sttc_dt, trial_spacing))
+    logger.debug(
+        "Trial-averaged STTC ACF over %d trials with n_lags=%d, bin_width=%s, "
+        "sttc_dt=%s, trial_spacing=%s",
+        len(trials), n_lags, bin_width, sttc_dt, trial_spacing,
+    )
     acf_matrix = np.zeros((n_lags, n_lags))
 
     for i in np.arange(n_lags - 1):
@@ -670,15 +621,15 @@ def acf_sttc_trial_avg(
             second_lag_l = [extract_lag(trial, j, bin_width) for trial in trials]
             first_lag_l_aligned = [trial - bin_width * i for trial in first_lag_l]
             first_lag_2_aligned = [trial - bin_width * j for trial in second_lag_l]
-            l1_t = calculate_t_term(first_lag_l_aligned, bin_width, sttc_dt, verbose)
-            l2_t = calculate_t_term(first_lag_2_aligned, bin_width, sttc_dt, verbose)
+            l1_t = calculate_t_term(first_lag_l_aligned, bin_width, sttc_dt)
+            l2_t = calculate_t_term(first_lag_2_aligned, bin_width, sttc_dt)
 
             # get arrays for sttc - with zero padding
             lag_1_spikes_l, lag_2_spikes_l = get_lag_arrays(trials, i, j,
                                                             lag_shift_=bin_width, zero_padding_len_=trial_spacing)
             l1_aligned = [spike - bin_width * i for spike in lag_1_spikes_l]
             l2_aligned = [spike - bin_width * j for spike in lag_2_spikes_l]
-            sttc_lag = sttc_fixed_2t(l1_aligned, l2_aligned, sttc_dt, t_a_=l1_t, t_b_=l2_t, verbose_=verbose)
+            sttc_lag = sttc_fixed_2t(l1_aligned, l2_aligned, sttc_dt, t_a_=l1_t, t_b_=l2_t)
             acf_matrix[i, j] = sttc_lag
 
     np.fill_diagonal(acf_matrix, 1)

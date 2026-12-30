@@ -1,8 +1,11 @@
+import logging
 from random import randrange
 from typing import Optional, Sequence
 
 import numpy as np
 from numpy.typing import ArrayLike
+
+logger = logging.getLogger(__name__)
 
 
 def simulate_hawkes_thinning(
@@ -81,7 +84,6 @@ def bin_spike_train(
     *,
     bin_width: float,
     duration: float,
-    verbose: bool = False,
 ) -> np.ndarray:
     """Count spikes in complete bins starting at zero.
 
@@ -91,8 +93,8 @@ def bin_spike_train(
     """
     edges = _bin_edges(duration, bin_width)
     counts, _ = np.histogram(spike_times, bins=edges)
-    if verbose:
-        print(f"Bin width {bin_width}, {len(counts)} bins, {counts.sum()} spikes")
+    if logger.isEnabledFor(logging.DEBUG):
+        logger.debug("Binned %d spikes into %d bins of width %s", counts.sum(), len(counts), bin_width)
     return counts
 
 
@@ -102,7 +104,6 @@ def get_trials(
     duration: int,
     n_trials: int,
     trial_duration: int,
-    verbose: bool = False,
 ) -> list[np.ndarray]:
     """Sample trial windows and return spikes relative to each window start.
 
@@ -110,8 +111,10 @@ def get_trials(
     spike_times. Windows can overlap and exclude their right endpoint.
     """
     starts = [randrange(0, duration - trial_duration + 1) for _ in range(n_trials)]
-    if verbose:
-        print(f"Trial duration {trial_duration}, {n_trials} trial starts {starts}")
+    logger.debug(
+        "Sampling %d trials of duration %s from a recording of duration %s",
+        n_trials, trial_duration, duration,
+    )
 
     trials = []
     for start in starts:
@@ -135,12 +138,11 @@ def bin_trials(
     return np.asarray([np.histogram(trial, bins=edges)[0] for trial in trials])
 
 
-def get_lv(spike_times: ArrayLike, *, verbose: bool = False) -> float:
+def get_lv(spike_times: ArrayLike) -> float:
     """
     Calculate Local Variation (Lv) based on Shinomoto, 2009.
 
     :param spike_times: Ordered spike timestamps in any consistent time unit.
-    :param verbose: bool, default False, diagnostic printout if True, silent otherwise
     :return: float, Lv. If spike train contains < 3 spikes -> lv = np.nan.
     """
     unit_spikes_ = np.asarray(spike_times)
@@ -159,7 +161,6 @@ def get_lv(spike_times: ArrayLike, *, verbose: bool = False) -> float:
         lv = (3/(n_isi - 1)) * sum_
     else:
         lv = np.nan
-        if verbose:
-            print('n_isi < 2: skipping the unit...')
+        logger.debug("Local variation is undefined for fewer than three spikes")
 
     return lv

@@ -48,7 +48,6 @@ def _reference_acf(spikes, n_lags=N_LAGS, lag_shift_ms=LAG_SHIFT_MS, dt_ms=DT_MS
             lag_shift=lag_shift_ms,
             sttc_dt=dt_ms,
             duration=t_ms,
-            verbose=False,
         ),
         dtype=np.float32,
     )
@@ -71,7 +70,7 @@ def _time_call(func, *args, **kwargs):
 )
 def test_sttc_calculate_t_fast_matches_reference(spikes, dt_ms, t_start_ms, t_stop_ms):
     actual = sttc_calculate_t_fast(spikes, len(spikes), dt_ms, t_start_ms, t_stop_ms)
-    expected = sttc_calculate_t(spikes, len(spikes), dt_ms, t_start_ms, t_stop_ms, verbose_=False)
+    expected = sttc_calculate_t(spikes, len(spikes), dt_ms, t_start_ms, t_stop_ms)
 
     np.testing.assert_allclose(actual, expected, rtol=0.0, atol=1e-12)
 

@@ -20,7 +20,7 @@ def test_trial_averages_support_named_access_and_unpacking(trials):
     counts = np.array([[0, 0, 2], [1, 1, 1], [2, 2, 0]])
     pearson = acf_pearsonr_trial_avg(counts, n_lags=3)
     sttc = acf_sttc_trial_avg(
-        trials, n_lags=3, bin_width=10, sttc_dt=1, trial_spacing=50, verbose=False
+        trials, n_lags=3, bin_width=10, sttc_dt=1, trial_spacing=50
     )
 
     for result in (pearson, sttc):
@@ -54,7 +54,6 @@ def test_concatenated_acf_returns_one_dimensional_array(trials):
         sttc_dt=1,
         trial_duration=30,
         trial_spacing=50,
-        verbose=False,
     )
 
     assert isinstance(values, np.ndarray)

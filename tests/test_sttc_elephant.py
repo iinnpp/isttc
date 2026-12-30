@@ -100,7 +100,6 @@ def test_sttc_matches_elephant_for_adjacent_synthetic_spike_trains(synthetic_spi
             t_start_=0,
             t_stop_=TRAIN_LEN_MS,
             dt_=STTC_DT_MS,
-            verbose_=False,
         )
         expected = _elephant_sttc(
             spike_train_1,
@@ -121,7 +120,6 @@ def test_acf_sttc_matches_elephant_for_synthetic_spike_trains(synthetic_spike_tr
             lag_shift=ACF_LAG_MS,
             sttc_dt=ACF_STTC_DT_MS,
             duration=TRAIN_LEN_MS,
-            verbose=False,
         )
         expected = _elephant_acf_sttc(
             spikes,
