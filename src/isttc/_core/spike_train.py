@@ -5,7 +5,13 @@ from typing import Optional, Sequence
 import numpy as np
 from numpy.typing import ArrayLike
 
-from .validation import validate_integer, validate_positive_real, validate_real
+from .validation import (
+    validate_integer,
+    validate_positive_real,
+    validate_real,
+    validate_spike_times,
+    validate_trials,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -100,11 +106,14 @@ def bin_spike_train(
 ) -> np.ndarray:
     """Count spikes in complete bins starting at zero.
 
+    Supply a 1D train of finite, non-decreasing timestamps in [0, duration].
+    Repeated timestamps count separately. An empty train gives zero counts.
     Use the same time unit for spike_times, bin_width and duration. For sample
     indices, give both bin_width and duration in samples. The final complete
     bin includes its right edge, as in numpy.histogram. Any partial bin is dropped.
     """
     edges = _bin_edges(duration, bin_width)
+    spike_times = validate_spike_times(spike_times, duration=duration)
     counts, _ = np.histogram(spike_times, bins=edges)
     if logger.isEnabledFor(logging.DEBUG):
         logger.debug("Binned %d spikes into %d bins of width %s", counts.sum(), len(counts), bin_width)
@@ -112,7 +121,7 @@ def bin_spike_train(
 
 
 def get_trials(
-    spike_times: np.ndarray,
+    spike_times: ArrayLike,
     *,
     duration: int,
     n_trials: int,
@@ -120,6 +129,8 @@ def get_trials(
 ) -> list[np.ndarray]:
     """Sample trial windows and return spikes relative to each window start.
 
+    Supply a 1D train of finite, non-decreasing timestamps in [0, duration].
+    Repeated timestamps and empty trials are preserved.
     Both durations and n_trials must be positive integers. Durations use
     the time units of spike_times. Windows can overlap and exclude their
     right endpoint.
@@ -127,6 +138,7 @@ def get_trials(
     duration = validate_integer("duration", duration, minimum=1)
     n_trials = validate_integer("n_trials", n_trials, minimum=1)
     trial_duration = validate_integer("trial_duration", trial_duration, minimum=1)
+    spike_times = validate_spike_times(spike_times, duration=duration)
     starts = [randrange(0, duration - trial_duration + 1) for _ in range(n_trials)]
     logger.debug(
         "Sampling %d trials of duration %s from a recording of duration %s",
@@ -148,10 +160,13 @@ def bin_trials(
 ) -> np.ndarray:
     """Count spikes in complete bins, with one row per trial.
 
+    Supply at least one 1D train of finite, non-decreasing timestamps in
+    [0, trial_duration]. Empty trials yield rows of zeros. Repeats count separately.
     Use the same time unit for trial-relative timestamps, trial_duration
     and bin_width. Bin boundaries follow bin_spike_train.
     """
     edges = _bin_edges(trial_duration, bin_width, duration_name="trial_duration")
+    trials = validate_trials(trials, trial_duration=trial_duration)
     return np.asarray([np.histogram(trial, bins=edges)[0] for trial in trials])
 
 
@@ -159,11 +174,12 @@ def get_lv(spike_times: ArrayLike) -> float:
     """
     Calculate Local Variation (Lv) based on Shinomoto, 2009.
 
-    :param spike_times: Ordered spike timestamps in any consistent time unit.
+    :param spike_times: 1D finite, non-decreasing timestamps in any consistent
+        time unit. Negative timestamps and repeated values are allowed.
     :return: float, Lv. If spike train contains < 3 spikes -> lv = np.nan.
     """
-    unit_spikes_ = np.asarray(spike_times)
-    isi = np.diff(unit_spikes_)
+    spike_times = validate_spike_times(spike_times, allow_negative=True)
+    isi = np.diff(spike_times)
 
     n_isi = len(isi)
     if n_isi > 1:

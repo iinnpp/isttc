@@ -19,7 +19,7 @@ from numpy.typing import ArrayLike, NDArray
 from scipy.stats import pearsonr, ConstantInputWarning
 
 from .results import TrialACFResult
-from .validation import validate_integer, validate_positive_real
+from .validation import validate_integer, validate_positive_real, validate_spike_times, validate_trials
 
 logger = logging.getLogger(__name__)
 
@@ -319,7 +319,7 @@ def _validate_sttc_times(lag_shift: float, sttc_dt: float, duration: float) -> N
 
 
 def acf_sttc(
-    spike_times: np.ndarray,
+    spike_times: ArrayLike,
     *,
     n_lags: int,
     lag_shift: float,
@@ -334,8 +334,8 @@ def acf_sttc(
     This implementation converts shifts to integers. Choose a time unit
     in which lag_shift is a whole number.
 
-    :param spike_times: 1D of float,
-        Spike times from a single spike train.
+    :param spike_times: 1D finite, non-decreasing timestamps in [0, duration].
+        Empty trains and repeated timestamps are allowed.
     :param n_lags: int,
         Non-negative number of shifts to compute.
     :param lag_shift: float,
@@ -349,6 +349,8 @@ def acf_sttc(
     """
     n_lags = validate_integer("n_lags", n_lags, minimum=0)
     _validate_sttc_times(lag_shift, sttc_dt, duration)
+    spike_times = validate_spike_times(spike_times, duration=duration)
+
     # Determine the shift values for the autocorrelation calculation
     if lag_shift * n_lags == duration:
         shifts = np.linspace(lag_shift, lag_shift * (n_lags - 1), n_lags - 1).astype(int)
@@ -434,11 +436,13 @@ def acf_sttc_fast(
     spike_times, lag_shift, sttc_dt and duration. The three time settings
     must be positive and finite, and n_lags must be a non-negative integer.
 
+    :param spike_times: 1D finite, non-decreasing timestamps in [0, duration].
+        Empty trains and repeated timestamps are allowed.
     :return: One-dimensional float32 array of STTC values starting at lag zero.
     """
     n_lags = validate_integer("n_lags", n_lags, minimum=0)
     _validate_sttc_times(lag_shift, sttc_dt, duration)
-    spikes = np.asarray(spike_times, dtype=np.float64)
+    spikes = validate_spike_times(spike_times, duration=duration).astype(np.float64, copy=False)
     logger.debug(
         "Fast STTC ACF for %d spikes with %d shifts, lag_shift=%s, sttc_dt=%s, duration=%s",
         len(spikes), n_lags, lag_shift, sttc_dt, duration,
@@ -475,7 +479,7 @@ def acf_sttc_fast(
 
 
 def acf_sttc_trial_concat(
-    trials: Sequence[np.ndarray],
+    trials: Sequence[ArrayLike],
     *,
     n_lags: int,
     lag_shift: int,
@@ -491,8 +495,8 @@ def acf_sttc_trial_concat(
     time unit for all timestamps, shifts, windows, durations and spacing.
     All time settings must be positive integers.
 
-    :param trials: list of spike trains, every element of the list contains spikes from 1 trial, length of the
-    list is equal to the number of trials. Spike times are realigned (each trial starts at time 0).
+    :param trials: At least one 1D train of finite, non-decreasing timestamps
+        in [0, trial_duration]. Empty trials and repeated timestamps are allowed.
     :param n_lags: Non-negative integer number of shifts.
     :param lag_shift: int, shift for a time lag (in time points).
     :param sttc_dt: int, dt parameter for STTC calculation (in time points).
@@ -505,6 +509,7 @@ def acf_sttc_trial_concat(
     sttc_dt = validate_integer("sttc_dt", sttc_dt, minimum=1)
     trial_duration = validate_integer("trial_duration", trial_duration, minimum=1)
     trial_spacing = validate_integer("trial_spacing", trial_spacing, minimum=1)
+    trials = validate_trials(trials, trial_duration=trial_duration)
 
     def concatenate_trials_with_padding(spike_train_l, padding_len):
         concatenated = np.asarray(spike_train_l[0])
@@ -595,7 +600,7 @@ def get_lag_arrays(spike_train_l_: list, lag_1_idx_: int, lag_2_idx_: int, lag_s
 
 
 def acf_sttc_trial_avg(
-    trials: Sequence[np.ndarray],
+    trials: Sequence[ArrayLike],
     *,
     n_lags: int,
     bin_width: int,
@@ -609,8 +614,8 @@ def acf_sttc_trial_avg(
     unit for trial timestamps, bin_width, sttc_dt and trial_spacing. All
     time settings must be positive integers.
 
-    :param trials: list of spike trains, every element of the list contains spikes from 1 trial, length of the
-    list is equal to the number of trials. Spike times are realigned (each trial starts at time 0).
+    :param trials: At least one 1D train of finite, non-negative, non-decreasing
+        trial-relative timestamps. Empty trials and repeated timestamps are allowed.
     :param n_lags: Positive count of output lags, including lag zero.
     :param bin_width: Width of each time bin in spike time units.
     :param sttc_dt: int, dt parameter for STTC calculation
@@ -621,6 +626,7 @@ def acf_sttc_trial_avg(
     bin_width = validate_integer("bin_width", bin_width, minimum=1)
     sttc_dt = validate_integer("sttc_dt", sttc_dt, minimum=1)
     trial_spacing = validate_integer("trial_spacing", trial_spacing, minimum=1)
+    trials = validate_trials(trials)
 
     def extract_lag(spike_train: np.ndarray, lag_idx: int, lag_shift: int) -> np.ndarray:
         """Extract spikes corresponding to a specific lag."""

@@ -29,6 +29,12 @@ Development towards version 2.0.0.
 
 ### Changed
 
+- Spike trains accept one-dimensional lists, tuples and NumPy arrays of
+  finite, non-decreasing integer or floating-point timestamps. Duplicate
+  timestamps and empty trains are preserved. Trial collections must contain
+  at least one train. Validation errors identify the affected trial by index.
+  Recording and trial timestamps must be non-negative and may equal the
+  supplied duration. `get_lv` allows any time origin.
 - Scalar settings accept Python and NumPy scalars of the declared kind.
   Integer settings reject floats (including `20.0`) and booleans. Real
   settings accept finite integers and floats. Only booleans are valid for
