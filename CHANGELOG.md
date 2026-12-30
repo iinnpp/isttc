@@ -11,6 +11,9 @@ Development towards version 2.0.0.
 
 ### Added
 
+- `fit_single_exp` and `fit_single_exp_2d` accept optional `lag_times`,
+  including irregular spacing. Tau and its confidence interval use the
+  supplied time units. Both functions still default to lag steps.
 - Fast iSTTC autocorrelation implementation (`acf_sttc_fast`) using
   vectorized spike-window matching with NumPy.
 - Performance benchmarks comparing the reference and fast implementations.

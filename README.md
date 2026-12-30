@@ -117,26 +117,34 @@ seven-value tuple.
 
 ```python
 import numpy as np
-from isttc.tau import fit_single_exp, func_single_exp
+from isttc.tau import fit_single_exp, fit_single_exp_2d, func_single_exp
 
-lags = np.arange(60)
-acf = func_single_exp(lags, 0.4, 10.0, 0.075)
-fit = fit_single_exp(acf, start_index=1)
+lags_s = np.arange(20) * 0.05
+acf = func_single_exp(lags_s, 0.4, 0.2, 0.075)
+fit = fit_single_exp(acf, lag_times=lags_s, start_index=1)
 
 if fit.success:
-    print(fit.tau, fit.tau_ci.lower, fit.tau_ci.upper)
+    print(fit.tau, fit.tau_ci.lower, fit.tau_ci.upper)  # seconds
     print(fit.r_squared, fit.explained_variance)
-    fitted_acf = func_single_exp(lags, *fit.parameters)
+    fitted_acf = func_single_exp(lags_s, *fit.parameters)
 else:
     print(fit.status, fit.message)
+
+acfs = np.stack([acf, acf + 0.01, acf - 0.01])
+stacked_fit = fit_single_exp_2d(acfs, lag_times=lags_s)
 ```
 
+- Supply one finite, non-negative, strictly increasing time per ACF value
+  or column. The axis can be irregular and is shared by all rows of a stack.
+  Supply the full axis even when skipping lags. For example, `start_index=1`
+  above starts fitting at 0.05 seconds and preserves the time origin.
 - `fit.parameters` is a `SingleExpParameters` named tuple with `amplitude`,
   `tau` and `offset` in model order. The default model's additive baseline
   is `amplitude * offset`. For a custom model, use that model's own offset
   convention when reconstructing the curve. The read-only covariance matrix
   follows the same parameter order.
-- `fit.tau` and the limits of `fit.tau_ci` are in lag steps. The
+- `fit.tau` and the limits of `fit.tau_ci` use the units of `lag_times`.
+  Omit `lag_times` to fit in lag steps. The
   `ConfidenceInterval` records the two-sided level (0.95) and method
   (`student_t` for one curve, `normal` for stacked curves).
   `fit.n_observations` counts all values from `start_index` onward across

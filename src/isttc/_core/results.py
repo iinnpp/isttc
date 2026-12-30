@@ -86,7 +86,7 @@ class SingleExpFitResult:
 
     @property
     def tau(self) -> float:
-        """Estimated timescale in lag steps."""
+        """Timescale in the supplied lag units, or lag steps if times were omitted."""
         return self.parameters.tau
 
     @property

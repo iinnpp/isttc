@@ -36,8 +36,8 @@ for name in isttc.__all__:
             "trials",
             "n_lags lag_shift sttc_dt trial_duration trial_spacing verbose",
         ),
-        (tau.fit_single_exp, "acf", "start_index model"),
-        (tau.fit_single_exp_2d, "acfs", "start_index model"),
+        (tau.fit_single_exp, "acf", "lag_times start_index model"),
+        (tau.fit_single_exp_2d, "acfs", "lag_times start_index model"),
         (
             tau.fit_multi_exponential,
             "acf",

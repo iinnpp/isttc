@@ -297,15 +297,40 @@ def fit_multi_exponential(
     )
 
 
+def _single_exp_lag_axis(lag_times: Optional[ArrayLike], n_lags: int) -> np.ndarray:
+    """Build the full lag axis shared by all rows before excluding observations."""
+    if lag_times is None:
+        return np.arange(n_lags)
+
+    times = np.asarray(lag_times, dtype=float)
+    if times.shape != (n_lags,):
+        raise ValueError("lag_times must be one-dimensional with one value per ACF lag")
+    if not np.all(np.isfinite(times)) or np.any(times < 0):
+        raise ValueError("lag_times must be finite and non-negative")
+    if np.any(np.diff(times) <= 0):
+        raise ValueError("lag_times must be strictly increasing")
+    return times
+
+
 def _fit_single_exp(
-    x: np.ndarray,
-    y: ArrayLike,
+    acfs: np.ndarray,
     model: ExpModel,
     *,
+    lag_times: Optional[ArrayLike],
+    start_index: int,
     ci_method: IntervalMethod,
     bounds: tuple[ArrayLike, ArrayLike],
 ) -> SingleExpFitResult:
-    """Fit the prepared observations using the caller's bounds and CI method."""
+    """Fit one curve or stacked rows using the caller's bounds and CI method."""
+    n_lags = acfs.shape[-1]
+    if not 0 <= start_index < n_lags:
+        raise ValueError("start_index must index an element of the ACF")
+    time_axis = _single_exp_lag_axis(lag_times, n_lags)
+    x = time_axis[start_index:]
+    y = acfs[..., start_index:].ravel()
+    if acfs.ndim == 2:
+        x = np.tile(x, acfs.shape[0])
+
     n_observations = len(y)
     with warnings.catch_warnings():
         warnings.filterwarnings("error")
@@ -340,23 +365,31 @@ def _fit_single_exp(
 def fit_single_exp(
     acf: ArrayLike,
     *,
+    lag_times: Optional[ArrayLike] = None,
     start_index: int = 1,
     model: ExpModel = func_single_exp,
 ) -> SingleExpFitResult:
     """Fit an exponential function to one ACF using non-linear least squares.
 
     The 95% confidence interval uses Student's t-distribution. The timescale
-    and interval limits are in lag steps.
+    and interval limits use the units of ``lag_times``, or lag steps if omitted.
 
     :param acf: 1D array, dependent data to fit
-    :param start_index: int, index to start fitting from (default: 1)
+    :param lag_times: Optional 1D array of finite, non-negative, strictly
+        increasing times, one per ACF value. Irregular spacing is allowed.
+    :param start_index: First included index. Skipping lags preserves their
+        original time coordinates.
     :param model: Exponential model with parameters (amplitude, tau, offset).
     :return: SingleExpFitResult with one observation per included lag.
     """
+    values = np.asarray(acf)
+    if values.ndim != 1:
+        raise ValueError("acf must be one-dimensional")
     return _fit_single_exp(
-        np.arange(len(acf))[start_index:],
-        acf[start_index:],
+        values,
         model,
+        lag_times=lag_times,
+        start_index=start_index,
         ci_method="student_t",
         bounds=BOUNDED_TAU_PARAMS,
     )
@@ -365,27 +398,32 @@ def fit_single_exp(
 def fit_single_exp_2d(
     acfs: np.ndarray,
     *,
+    lag_times: Optional[ArrayLike] = None,
     start_index: int = 1,
     model: ExpModel = func_single_exp,
 ) -> SingleExpFitResult:
     """Fit an exponential function to stacked trial ACF values.
 
     The 95% confidence interval uses the normal distribution. The timescale
-    and interval limits are in lag steps.
+    and interval limits use the units of ``lag_times``, or lag steps if omitted.
 
-    :param model: Exponential model with parameters (amplitude, tau, offset).
     :param acfs: 2D array, one ACF per row with lags along columns
-    :param start_index: int, index to start fitting from
+    :param lag_times: Optional 1D array of finite, non-negative, strictly
+        increasing times shared by all rows, one per column. Irregular
+        spacing is allowed.
+    :param start_index: First included column. Skipping lags preserves their
+        original time coordinates.
+    :param model: Exponential model with parameters (amplitude, tau, offset).
     :return: SingleExpFitResult counting the included observations across all rows.
     """
-    t = np.arange(start_index, acfs.shape[1])
-    acf_1d = np.hstack(acfs[:, start_index:])
-    t_1d = np.tile(t, reps=acfs.shape[0])
-
+    values = np.asarray(acfs)
+    if values.ndim != 2:
+        raise ValueError("acfs must be two-dimensional")
     return _fit_single_exp(
-        t_1d,
-        acf_1d,
+        values,
         model,
+        lag_times=lag_times,
+        start_index=start_index,
         ci_method="normal",
         bounds=(-np.inf, np.inf),
     )

@@ -61,6 +61,47 @@ def test_custom_model_retains_its_own_offset_parameter():
     assert fit.parameters.offset == pytest.approx(0.03)
 
 
+@pytest.mark.parametrize("estimator", [fit_single_exp, fit_single_exp_2d])
+def test_irregular_lags_preserve_the_time_origin_and_exclude_leading_values(estimator):
+    lags = np.array([0.25, 0.5, 1.0, 1.25, 2.0, 3.5, 5.0, 7.5, 12.0])
+    acf = func_single_exp(lags, 0.6, 2.0, 0.05)
+    acf[:2] = np.nan
+    values = acf if estimator is fit_single_exp else np.stack([acf, acf + 0.01, acf - 0.01])
+
+    fit = estimator(values, lag_times=lags.tolist(), start_index=2)
+
+    assert fit.success
+    assert fit.n_observations == values[..., 2:].size
+    np.testing.assert_allclose(fit.parameters, [0.6, 2.0, 0.05], rtol=1e-6)
+
+
+@pytest.mark.parametrize("estimator", [fit_single_exp, fit_single_exp_2d])
+@pytest.mark.parametrize(
+    "lags",
+    [
+        [0, 1, 2],
+        [[0, 1, 2, 3]],
+        [-1, 0, 1, 2],
+        [0, 1, 1, 3],
+        [0, 2, 1, 3],
+        [0, 1, np.nan, 3],
+        [0, 1, 2, np.inf],
+    ],
+)
+def test_invalid_lag_axis_is_rejected_before_fitting(estimator, lags):
+    values = np.ones(4) if estimator is fit_single_exp else np.ones((2, 4))
+    with pytest.raises(ValueError, match="lag_times"):
+        estimator(values, lag_times=lags)
+
+
+@pytest.mark.parametrize("estimator", [fit_single_exp, fit_single_exp_2d])
+@pytest.mark.parametrize("start_index", [-1, 4])
+def test_start_index_must_select_an_existing_lag(estimator, start_index):
+    values = np.ones(4) if estimator is fit_single_exp else np.ones((2, 4))
+    with pytest.raises(ValueError, match="start_index"):
+        estimator(values, start_index=start_index)
+
+
 @pytest.mark.parametrize(
     ("estimator", "shape", "count", "method"),
     [(fit_single_exp, (10,), 9, "student_t"), (fit_single_exp_2d, (2, 10), 18, "normal")],
