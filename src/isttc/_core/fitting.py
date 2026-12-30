@@ -24,6 +24,7 @@ from .results import (
     SingleExpFitResult,
     SingleExpParameters,
 )
+from .validation import validate_boolean, validate_integer, validate_positive_real, validate_real
 
 logger = logging.getLogger(__name__)
 
@@ -234,14 +235,19 @@ def fit_multi_exponential(
         time_axis = np.asarray(lag_times, dtype=float)
         if time_axis.ndim != 1 or time_axis.shape != ydata.shape:
             raise ValueError("lag_times must be one-dimensional and match the ACF shape")
-    if not 0 <= start_index < ydata.size:
+    start_index = validate_integer("start_index", start_index, minimum=0)
+    if start_index >= ydata.size:
         raise ValueError("start_index must index an element of the ACF")
-    if not 1 <= max_components <= 4:
-        raise ValueError("max_components must be between 1 and 4")
+    max_components = validate_integer("max_components", max_components, minimum=1, maximum=4)
+    validate_real("min_component_fraction", min_component_fraction)
     if not 0 <= min_component_fraction < 1:
         raise ValueError("min_component_fraction must be in [0, 1)")
-    if n_initializations < 1:
-        raise ValueError("n_initializations must be at least 1")
+    if min_tau is not None:
+        validate_positive_real("min_tau", min_tau)
+    if max_tau is not None:
+        validate_positive_real("max_tau", max_tau)
+    n_initializations = validate_integer("n_initializations", n_initializations, minimum=1)
+    store_data = validate_boolean("store_data", store_data)
 
     x_fit = time_axis[start_index:]
     y_fit = ydata[start_index:]
@@ -322,7 +328,8 @@ def _fit_single_exp(
 ) -> SingleExpFitResult:
     """Fit one curve or stacked rows using the caller's bounds and CI method."""
     n_lags = acfs.shape[-1]
-    if not 0 <= start_index < n_lags:
+    start_index = validate_integer("start_index", start_index, minimum=0)
+    if start_index >= n_lags:
         raise ValueError("start_index must index an element of the ACF")
     time_axis = _single_exp_lag_axis(lag_times, n_lags)
 

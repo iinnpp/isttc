@@ -29,6 +29,11 @@ Development towards version 2.0.0.
 
 ### Changed
 
+- Scalar settings accept Python and NumPy scalars of the declared kind.
+  Integer settings reject floats (including `20.0`) and booleans. Real
+  settings accept finite integers and floats. Only booleans are valid for
+  `store_data`. Invalid types raise `TypeError` and invalid values raise
+  `ValueError`, with the argument name in the message.
 - **Breaking API change.** Removed `verbose` from all five ACF estimators,
   `bin_spike_train`, `get_trials` and `get_lv`. Enable Python's `isttc` logger
   at `DEBUG` level for diagnostics, including summaries of undefined Pearson
