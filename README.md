@@ -138,6 +138,10 @@ stacked_fit = fit_single_exp_2d(acfs, lag_times=lags_s)
   or column. The axis can be irregular and is shared by all rows of a stack.
   Supply the full axis even when skipping lags. For example, `start_index=1`
   above starts fitting at 0.05 seconds and preserves the time origin.
+- Both fitters initialize tau to the median spacing of the full lag axis.
+  For the example above, the starting estimate is 0.05 seconds, or 50 ms
+  if you pass `lag_times=lags_s * 1000`. The fitted tau is 0.2 seconds or
+  200 ms, respectively. Omitting `lag_times` keeps the default of one lag step.
 - `fit.parameters` is a `SingleExpParameters` named tuple with `amplitude`,
   `tau` and `offset` in model order. The default model's additive baseline
   is `amplitude * offset`. For a custom model, use that model's own offset

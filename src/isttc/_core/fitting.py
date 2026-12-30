@@ -326,6 +326,13 @@ def _fit_single_exp(
     if not 0 <= start_index < n_lags:
         raise ValueError("start_index must index an element of the ACF")
     time_axis = _single_exp_lag_axis(lag_times, n_lags)
+
+    # Estimate one typical lag step before slicing or repeating the shared axis.
+    p0 = None
+    if lag_times is not None and n_lags > 1:
+        initial_tau = float(np.median(np.diff(time_axis)))
+        p0 = (1.0, initial_tau, 1.0)
+
     x = time_axis[start_index:]
     y = acfs[..., start_index:].ravel()
     if acfs.ndim == 2:
@@ -335,7 +342,7 @@ def _fit_single_exp(
     with warnings.catch_warnings():
         warnings.filterwarnings("error")
         try:
-            popt, pcov = curve_fit(model, x, y, maxfev=MAX_FIT_EVALUATIONS, bounds=bounds)
+            popt, pcov = curve_fit(model, x, y, p0=p0, maxfev=MAX_FIT_EVALUATIONS, bounds=bounds)
             parameters = SingleExpParameters(*map(float, popt))
             tau_ci = _tau_interval(parameters, pcov, n_observations, ci_method)
             r_squared, explained_variance = _fit_quality(y, model(x, *popt))
@@ -376,7 +383,8 @@ def fit_single_exp(
 
     :param acf: 1D array, dependent data to fit
     :param lag_times: Optional 1D array of finite, non-negative, strictly
-        increasing times, one per ACF value. Irregular spacing is allowed.
+        increasing times, one per ACF value. The median spacing of the full
+        axis supplies the initial tau, including for irregularly spaced lags.
     :param start_index: First included index. Skipping lags preserves their
         original time coordinates.
     :param model: Exponential model with parameters (amplitude, tau, offset).
@@ -409,8 +417,8 @@ def fit_single_exp_2d(
 
     :param acfs: 2D array, one ACF per row with lags along columns
     :param lag_times: Optional 1D array of finite, non-negative, strictly
-        increasing times shared by all rows, one per column. Irregular
-        spacing is allowed.
+        increasing times shared by all rows, one per column. The median spacing
+        of the full axis supplies the initial tau, including for irregular lags.
     :param start_index: First included column. Skipping lags preserves their
         original time coordinates.
     :param model: Exponential model with parameters (amplitude, tau, offset).

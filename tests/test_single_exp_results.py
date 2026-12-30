@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 from scipy import stats
 
+from isttc._core import fitting
 from isttc.tau import (
     ConfidenceInterval,
     FitStatus,
@@ -73,6 +74,69 @@ def test_irregular_lags_preserve_the_time_origin_and_exclude_leading_values(esti
     assert fit.success
     assert fit.n_observations == values[..., 2:].size
     np.testing.assert_allclose(fit.parameters, [0.6, 2.0, 0.05], rtol=1e-6)
+
+
+@pytest.mark.parametrize("estimator", [fit_single_exp, fit_single_exp_2d])
+def test_single_exp_recovers_200_ms_decay_at_50_ms_spacing(estimator):
+    # Regression for #7: a starting tau of 1 ms gave a flat curve at every fitted lag.
+    lags_ms = np.arange(20) * 50.0
+    acf = 0.4 * np.exp(-lags_ms / 200.0) + 0.03
+    acf[0] = 1.0
+    values = acf if estimator is fit_single_exp else np.stack([acf, acf - 0.005, acf + 0.005])
+
+    fit = estimator(values, lag_times=lags_ms)
+    steps = estimator(values)
+
+    assert fit.success and steps.success
+    assert fit.tau == pytest.approx(200.0)
+    assert steps.tau == pytest.approx(4.0)
+    assert fit.r_squared > 0.99
+
+
+def test_stacked_initial_tau_uses_full_lag_axis_before_slicing_and_repetition(monkeypatch):
+    lags = np.array([0, 100, 110, 130, 160, 200])
+    acf = func_single_exp(lags, 0.4, 120.0, 0.075)
+
+    def fake_curve_fit(model, x, y, *, p0, **kwargs):
+        # The median of [100, 10, 20, 30, 40] is 30.
+        assert p0 == (1.0, 30.0, 1.0)
+        return np.array([0.4, 120.0, 0.075]), np.eye(3)
+
+    monkeypatch.setattr(fitting, "curve_fit", fake_curve_fit)
+    fit = fit_single_exp_2d(np.stack([acf, acf]), lag_times=lags, start_index=1)
+    assert fit.success
+
+
+@pytest.mark.parametrize("estimator", [fit_single_exp, fit_single_exp_2d])
+@pytest.mark.parametrize(
+    "lags_ms",
+    [
+        pytest.param(np.arange(20) * 50, id="regular"),
+        pytest.param([0, 50, 75, 100, 125, 200, 250, 325, 350, 500, 600, 800, 950], id="irregular"),
+    ],
+)
+def test_single_exp_diagnostics_scale_with_lag_units(estimator, lags_ms):
+    lags_s = np.asarray(lags_ms) / 1000
+    acf = 0.4 * np.exp(-lags_s / 0.2) + 0.03
+    values = acf if estimator is fit_single_exp else np.stack([acf, acf - 0.005, acf + 0.005])
+    # Noise gives nonzero uncertainty even when fitting a single curve.
+    values = values + np.random.default_rng(42).normal(0, 0.002, values.shape)
+    seconds = estimator(values, lag_times=lags_s)
+    assert seconds.success
+
+    for scale in (1000, 30_000):  # milliseconds and samples at 30 kHz
+        fit = estimator(values, lag_times=lags_s * scale)
+        assert fit.success
+        assert fit.tau / scale == pytest.approx(seconds.tau, rel=1e-5)
+        assert fit.tau_ci.lower / scale == pytest.approx(seconds.tau_ci.lower, rel=1e-5)
+        assert fit.tau_ci.upper / scale == pytest.approx(seconds.tau_ci.upper, rel=1e-5)
+        assert fit.r_squared == pytest.approx(seconds.r_squared)
+        assert fit.explained_variance == pytest.approx(seconds.explained_variance)
+        # Tau's variance scales quadratically and its cross-covariances linearly.
+        units = np.array([1.0, scale, 1.0])
+        np.testing.assert_allclose(
+            fit.covariance / np.outer(units, units), seconds.covariance, rtol=1e-4
+        )
 
 
 @pytest.mark.parametrize("estimator", [fit_single_exp, fit_single_exp_2d])

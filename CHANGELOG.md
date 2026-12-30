@@ -79,6 +79,10 @@ Development towards version 2.0.0.
 
 ### Fixed
 
+- Both single-exponential fitters now initialize tau from the median spacing
+  of the supplied `lag_times`. A fixed starting value of 1 could cause a fit
+  to fail or return a spurious timescale when using milliseconds or sample
+  indices. Fits without `lag_times` are unchanged ([#7](https://github.com/iinnpp/isttc/issues/7)).
 - Corrected the degrees of freedom used for confidence interval
   estimation by excluding omitted autocorrelation lags from the
   observation count.
